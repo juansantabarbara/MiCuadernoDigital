@@ -464,6 +464,36 @@ struct WorkplanStepProgress {
     step_id: i64,
     completado: bool,
     completado_at: Option<String>,
+
+    #[serde(default)]
+    respuesta_alumno: Option<String>,
+
+    #[serde(default)]
+    respuesta_entregada_at: Option<String>,
+
+    #[serde(default)]
+    solucion_consultada_at: Option<String>,
+
+    #[serde(default)]
+    resultado_correccion: Option<String>,
+
+    #[serde(default)]
+    corregido_at: Option<String>,
+
+    #[serde(default)]
+    fecha_planificada: Option<String>,
+
+    #[serde(default)]
+    sesion_programada: Option<String>,
+
+    #[serde(default)]
+    es_extra: bool,
+
+    #[serde(default)]
+    fecha_extra: Option<String>,
+
+    #[serde(default)]
+    sesion_extra: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -473,6 +503,9 @@ struct WorkplanStep {
     titulo: String,
     contenido: String,
     esencial: bool,
+
+    #[serde(default)]
+    correccion: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -516,6 +549,12 @@ struct WorkplanItem {
     id: i64,
     fecha: String,
     fecha_programada: Option<String>,
+
+    #[serde(default)]
+    semana_inicio: Option<String>,
+
+    #[serde(default)]
+    asignatura: Option<String>,
     titulo: String,
     indicaciones: Option<String>,
     created_at: String,

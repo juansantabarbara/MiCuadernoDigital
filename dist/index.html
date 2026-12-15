@@ -2622,6 +2622,23 @@
 
           <button class="secondary" id="plan-dia-siguiente" type="button">›</button>
           <button class="ghost" id="plan-ir-hoy" type="button">Hoy</button>
+
+          <label style="min-width:130px">
+            Vista
+            <select id="workplan-view">
+              <option value="semana" selected>Semana</option>
+              <option value="dia">Día</option>
+            </select>
+          </label>
+
+          <label style="min-width:180px">
+            Asignatura
+            <select id="workplan-subject">
+              <option value="">Todas las asignaturas</option>
+            </select>
+          </label>
+
+          <span class="small" id="workplan-period"></span>
         </div>
 
         <div style="display:flex;justify-content:space-between;
@@ -2648,6 +2665,9 @@
           </div>
         </div>
       </div>
+
+      <div id="workplan-collective-summary"
+        style="margin-top:18px"></div>
 
       <div id="planes-trabajo-lista" style="margin-top:18px">
         <div class="card" style="text-align:center;padding:42px 24px">
@@ -4498,6 +4518,11 @@
     const vistaEjercicios=document.querySelector('#autonomo-nivel-vista')?.value||'uno';
 
     if(ejerciciosV2.length){
+      if(ejerciciosV2.some(e => !e.enunciado.trim())){
+        toast('Hay ejercicios sin enunciado. Revísalos antes de guardar.');
+        return;
+      }
+
       if(!nivelNombre){
         toast('Escribe el nombre del nivel antes de guardarlo.');
         document.querySelector('#autonomo-nivel-nombre')?.focus();
@@ -5794,6 +5819,18 @@
 
           ${autoLabel?`<div class="small" style="margin-top:8px">${esc(autoLabel)}</div>`:''}
           ${alumnoComment?`<div class="small" style="margin-top:5px">💬 “${esc(alumnoComment)}”</div>`:''}
+          ${workPlanCorrectionSummary(plan,a)}
+
+          ${(workPlanCorrectionStats(plan,a).conSolucion ||
+             workPlanCorrectionStats(plan,a).entregados)?`
+            <details style="margin-top:10px">
+              <summary style="cursor:pointer;font-weight:600">
+                Ejercicios y autocorrecciones
+              </summary>
+              ${workPlanCorrectionRows(plan,a)}
+            </details>
+          `:''}
+
           ${reflexionesHtml?`
             <details style="margin-top:10px">
               <summary style="cursor:pointer;font-weight:600">
@@ -13033,6 +13070,20 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   }
 
   function updateWorkPlansFreshness(){
+    if(workPlanLoadError){
+      const aviso=document.querySelector(
+        '#workplans-updated-at'
+      );
+
+      if(aviso){
+        aviso.textContent=workPlansLastUpdated
+          ? '⚠ Sin actualizar · Mostrando últimos datos'
+          : '⚠ No se pudieron cargar los datos';
+      }
+
+      return;
+    }
+
     const el=document.querySelector('#workplans-updated-at');
     if(!el)return;
 
@@ -13062,7 +13113,11 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     }
 
     if(workPlansFilter==='atencion'){
-      return a.autoevaluacion==='revisar';
+      return a.autoevaluacion==='revisar' ||
+        (a.step_progress||[]).some(pr=>
+          pr.resultado_correccion==='necesita_ayuda'
+          && !!pr.corregido_at
+        );
     }
 
     if(workPlansFilter==='finalizados'){
@@ -13087,19 +13142,662 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     return st?.name||'Alumno/a';
   }
 
+
+  function workPlanCorrectionStats(plan,a){
+    const steps=plan.steps||[];
+
+    const progress=new Map(
+      (a.step_progress||[]).map(x=>[
+        Number(x.step_id),x
+      ])
+    );
+
+    const stats={
+      total:steps.length,
+      entregados:0,
+      conSolucion:0,
+      consultados:0,
+      corregidos:0,
+      correctos:0,
+      rectificados:0,
+      ayuda:0,
+      adicionales:0
+    };
+
+    steps.forEach(st=>{
+      const pr=progress.get(Number(st.id))||{};
+      const tieneSolucion=!!String(
+        st.correccion||''
+      ).trim();
+
+      if(pr.respuesta_entregada_at){
+        stats.entregados++;
+      }
+
+      if(pr.es_extra && pr.respuesta_entregada_at){
+        stats.adicionales++;
+      }
+
+      if(!tieneSolucion)return;
+
+      stats.conSolucion++;
+
+      if(!pr.respuesta_entregada_at)return;
+
+      if(pr.solucion_consultada_at){
+        stats.consultados++;
+      }
+
+      if(!pr.solucion_consultada_at ||
+         !pr.corregido_at)return;
+
+      switch(pr.resultado_correccion){
+        case 'correcto':
+          stats.correctos++;
+          stats.corregidos++;
+          break;
+        case 'rectificado':
+          stats.rectificados++;
+          stats.corregidos++;
+          break;
+        case 'necesita_ayuda':
+          stats.ayuda++;
+          stats.corregidos++;
+          break;
+      }
+    });
+
+    return stats;
+  }
+
+  function workPlanCorrectionSummary(plan,a){
+    const st=workPlanCorrectionStats(plan,a);
+
+    if(!workPlanIsNew(plan) &&
+       !st.conSolucion &&
+       !st.entregados)return '';
+
+    const porcentaje=st.total
+      ? Math.round(st.entregados/st.total*100)
+      : 0;
+
+    return `
+      <div style="margin-top:10px;padding:10px;
+        border:1px solid var(--border);
+        border-radius:10px">
+
+        <div style="display:grid;
+          grid-template-columns:repeat(auto-fit,minmax(95px,1fr));
+          gap:10px">
+
+          <div>
+            <strong>${st.entregados}/${st.total}</strong>
+            <div class="small">Entregados</div>
+          </div>
+
+          <div>
+            <strong>${st.consultados}/${st.conSolucion}</strong>
+            <div class="small">Consultados</div>
+          </div>
+
+          <div>
+            <strong>${st.corregidos}/${st.conSolucion}</strong>
+            <div class="small">Autocorrecciones</div>
+          </div>
+
+          <div>
+            <strong style="color:${st.ayuda?'#dc2626':'inherit'}">
+              ${st.ayuda}
+            </strong>
+            <div class="small">Necesita ayuda</div>
+          </div>
+        </div>
+
+        <div style="height:7px;margin-top:10px;
+          border-radius:8px;overflow:hidden;
+          background:var(--border)">
+          <div style="height:100%;width:${porcentaje}%;
+            background:#60a5fa"></div>
+        </div>
+
+        <div class="small" style="margin-top:8px">
+          Correctos: ${st.correctos}
+          · Rectificados: ${st.rectificados}
+          ${st.adicionales
+            ? ' · Adicionales: '+st.adicionales
+            : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function workPlanCorrectionRows(plan,a){
+    const progress=new Map(
+      (a.step_progress||[]).map(x=>[
+        Number(x.step_id),x
+      ])
+    );
+
+    return (plan.steps||[]).map(st=>{
+      const pr=progress.get(Number(st.id))||{};
+      const tieneSolucion=!!String(
+        st.correccion||''
+      ).trim();
+
+      let estado='Pendiente';
+      let color='#64748b';
+      let icono='○';
+
+      if(pr.completado){
+        estado='Completado';
+        icono='✓';
+      }
+
+      if(pr.respuesta_entregada_at){
+        estado=tieneSolucion
+          ? 'Entregado'
+          : 'Entregado · Sin solucion disponible';
+
+        color='#2563eb';
+        icono='●';
+      }
+
+      if(pr.solucion_consultada_at &&
+         pr.respuesta_entregada_at &&
+         tieneSolucion){
+        estado='Solucion consultada';
+        color='#ca8a04';
+        icono='●';
+
+        const resultado={
+          correcto:['Correcto','#16a34a'],
+          rectificado:['Rectificado','#ea580c'],
+          necesita_ayuda:['Necesita ayuda','#dc2626']
+        }[pr.resultado_correccion];
+
+        if(resultado && pr.corregido_at){
+          estado=resultado[0];
+          color=resultado[1];
+        }
+      }
+
+      const campo=(titulo,valor)=>`
+        <div style="margin-top:10px">
+          <strong>${esc(titulo)}</strong>
+          <div style="white-space:pre-wrap;
+            overflow-wrap:anywhere;margin-top:4px">
+            ${esc(String(valor??''))}
+          </div>
+        </div>
+      `;
+
+      const fecha=pr.es_extra
+        ? pr.fecha_extra
+        : pr.fecha_planificada;
+
+      const hora=pr.es_extra
+        ? pr.sesion_extra
+        : pr.sesion_programada;
+
+      return `
+        <details
+          data-workplan-exercise="${Number(a.id)}-${Number(st.id)}"
+          style="margin-top:8px;padding:10px;
+          border:1px solid var(--border);
+          border-radius:10px">
+
+          <summary style="cursor:pointer">
+            <strong>${esc(st.titulo||'Ejercicio')}</strong>
+            <span class="small"
+              style="color:${color};margin-left:8px">
+              ${icono} ${esc(estado)}
+            </span>
+          </summary>
+
+          ${pr.es_extra
+            ? '<div class="small">Trabajo adicional</div>'
+            : ''}
+
+          ${fecha
+            ? campo('Sesion',
+                fecha+(hora?' · '+hora:''))
+            : ''}
+
+          ${campo('Enunciado',st.contenido||'')}
+
+          ${campo('Respuesta original del alumno',
+            pr.respuesta_entregada_at
+              ? pr.respuesta_alumno||'Sin texto'
+              : 'No hay respuesta original registrada')}
+
+          ${pr.respuesta_entregada_at
+            ? campo('Entregado',
+                pr.respuesta_entregada_at)
+            : ''}
+
+          ${tieneSolucion
+            ? campo('Solucion del profesor',
+                st.correccion)
+            : ''}
+
+          ${tieneSolucion
+            ? campo('Primera consulta de la solucion',
+                pr.solucion_consultada_at||
+                'No consta ninguna consulta')
+            : ''}
+
+          ${pr.corregido_at
+            ? campo('Autocorreccion registrada',
+                pr.corregido_at)
+            : ''}
+
+          ${!pr.respuesta_entregada_at &&
+            pr.completado_at
+            ? campo('Marcado como completado',
+                pr.completado_at)
+            : ''}
+
+        </details>
+      `;
+    }).join('');
+  }
+
+
+  function workPlanDateISO(d){
+    const y=d.getFullYear();
+    const m=String(d.getMonth()+1).padStart(2,'0');
+    const day=String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function workPlanPeriod(fecha){
+    const vista=document.querySelector('#workplan-view')?.value||'semana';
+    const lunes=new Date(fecha+'T12:00:00');
+
+    lunes.setDate(
+      lunes.getDate()-((lunes.getDay()+6)%7)
+    );
+
+    const domingo=new Date(lunes);
+    domingo.setDate(domingo.getDate()+6);
+
+    return {
+      vista,
+      fecha,
+      inicio:workPlanDateISO(lunes),
+      fin:workPlanDateISO(domingo)
+    };
+  }
+
+  function workPlanNormalizeSubject(value){
+    return String(value||'').trim().toLocaleLowerCase('es');
+  }
+
+  function workPlanIsNew(plan){
+    return !!plan.semana_inicio &&
+      plan.semana_inicio>='2026-12-21';
+  }
+
+  function workPlanStepsForDate(plan,a,periodo){
+    const steps=plan.steps||[];
+
+    if(periodo.vista!=='dia' || !plan.semana_inicio){
+      return steps;
+    }
+
+    const ids=new Set(
+      (a.step_progress||[])
+        .filter(pr=>
+          pr.fecha_planificada===periodo.fecha ||
+          pr.fecha_extra===periodo.fecha
+        )
+        .map(pr=>Number(pr.step_id))
+    );
+
+    return steps.filter(st=>ids.has(Number(st.id)));
+  }
+
+  function workPlanVisiblePlans(fecha){
+    const periodo=workPlanPeriod(fecha);
+
+    const candidates=(workPlansCache||[]).filter(p=>{
+      if(p.semana_inicio){
+        if(periodo.vista==='semana'){
+          return p.semana_inicio===periodo.inicio;
+        }
+
+        return (p.assignments||[]).some(a=>
+          workPlanStepsForDate(p,a,periodo).length>0
+        );
+      }
+
+      const dia=p.fecha_programada||p.fecha;
+
+      return periodo.vista==='semana'
+        ? dia>=periodo.inicio && dia<=periodo.fin
+        : dia===fecha;
+    });
+
+    const selector=document.querySelector('#workplan-subject');
+
+    if(selector){
+      const anterior=selector.value;
+      const materias=new Map();
+
+      candidates.forEach(p=>{
+        const nombre=String(p.asignatura||'').trim();
+        if(nombre){
+          materias.set(
+            workPlanNormalizeSubject(nombre),
+            nombre
+          );
+        }
+      });
+
+      selector.replaceChildren(
+        new Option('Todas las asignaturas','')
+      );
+
+      [...materias.entries()]
+        .sort((a,b)=>a[1].localeCompare(b[1],'es'))
+        .forEach(([key,label])=>{
+          selector.add(new Option(label,key));
+        });
+
+      selector.value=materias.has(anterior)?anterior:'';
+    }
+
+    const etiqueta=document.querySelector('#workplan-period');
+
+    if(etiqueta){
+      etiqueta.textContent=periodo.vista==='semana'
+        ? periodo.inicio.split('-').reverse().join('/')+
+          ' - '+
+          periodo.fin.split('-').reverse().join('/')
+        : fecha.split('-').reverse().join('/');
+    }
+
+    const materia=selector?.value||'';
+
+    return candidates.filter(p=>
+      !materia ||
+      workPlanNormalizeSubject(p.asignatura)===materia
+    );
+  }
+
+
+  function renderWorkPlanCollectiveSummary(plans,periodo){
+    const box=document.querySelector(
+      '#workplan-collective-summary'
+    );
+
+    if(!box)return;
+
+    const total={
+      ejercicios:0,
+      entregados:0,
+      soluciones:0,
+      consultados:0,
+      corregidos:0,
+      correctos:0,
+      rectificados:0,
+      ayuda:0,
+      adicionales:0,
+      sinOrganizar:0
+    };
+
+    const alumnos=new Set();
+    const necesitanAyuda=new Map();
+
+    plans.filter(workPlanIsNew).forEach(plan=>{
+      (plan.assignments||[]).forEach(a=>{
+        const steps=workPlanStepsForDate(
+          plan,a,periodo
+        );
+
+        if(!steps.length)return;
+
+        alumnos.add(Number(a.user_id));
+
+        const st=workPlanCorrectionStats(
+          {...plan,steps},a
+        );
+
+        total.ejercicios+=st.total;
+        total.entregados+=st.entregados;
+        total.soluciones+=st.conSolucion;
+        total.consultados+=st.consultados;
+        total.corregidos+=st.corregidos;
+        total.correctos+=st.correctos;
+        total.rectificados+=st.rectificados;
+        total.ayuda+=st.ayuda;
+        total.adicionales+=st.adicionales;
+
+        if(periodo.vista==='semana'){
+          const progress=new Map(
+            (a.step_progress||[]).map(pr=>[
+              Number(pr.step_id),pr
+            ])
+          );
+
+          steps.forEach(step=>{
+            const pr=progress.get(Number(step.id));
+
+            if(!pr?.fecha_planificada &&
+               !pr?.fecha_extra &&
+               !pr?.completado &&
+               !pr?.respuesta_entregada_at){
+              total.sinOrganizar++;
+            }
+          });
+        }
+
+        if(st.ayuda){
+          const id=Number(a.user_id);
+
+          const anterior=necesitanAyuda.get(id)||{
+            nombre:a.nombre||
+              workPlanStudentName(id),
+            ejercicios:0
+          };
+
+          anterior.ejercicios+=st.ayuda;
+          necesitanAyuda.set(id,anterior);
+        }
+      });
+    });
+
+    if(!total.ejercicios){
+      box.innerHTML='';
+      return;
+    }
+
+    const porcentaje=Math.round(
+      total.entregados/total.ejercicios*100
+    );
+
+    const indicador=(titulo,valor,color='inherit')=>`
+      <div style="padding:12px;border:1px solid
+        var(--border);border-radius:10px">
+        <strong style="font-size:23px;color:${color}">
+          ${esc(String(valor))}
+        </strong>
+        <div class="small">${esc(titulo)}</div>
+      </div>
+    `;
+
+    const ayuda=[...necesitanAyuda.values()]
+      .sort((a,b)=>
+        b.ejercicios-a.ejercicios ||
+        a.nombre.localeCompare(b.nombre,'es')
+      );
+
+    const resultados=[
+      ['Correctos',total.correctos,'#16a34a'],
+      ['Rectificados',total.rectificados,'#ea580c'],
+      ['Necesitan ayuda',total.ayuda,'#dc2626']
+    ];
+
+    box.innerHTML=`
+      <div class="card">
+        <h3>Seguimiento colectivo</h3>
+
+        <p class="small">
+          ${periodo.vista==='semana'
+            ? 'Trabajo asignado durante la semana'
+            : 'Trabajo programado y adicional del dia'}
+        </p>
+
+        <div style="display:grid;
+          grid-template-columns:repeat(
+            auto-fit,minmax(140px,1fr)
+          );gap:10px;margin-top:12px">
+
+          ${indicador(
+            'Alumnado destinatario',alumnos.size
+          )}
+
+          ${indicador(
+            'Ejercicios entregados',
+            total.entregados+'/'+total.ejercicios
+          )}
+
+          ${indicador(
+            'Soluciones consultadas',
+            total.consultados+'/'+total.soluciones
+          )}
+
+          ${indicador(
+            'Autocorrecciones',
+            total.corregidos+'/'+total.soluciones
+          )}
+
+          ${indicador(
+            'Alumnos con dudas',
+            necesitanAyuda.size,
+            necesitanAyuda.size?'#dc2626':'inherit'
+          )}
+
+          ${indicador(
+            'Adicionales realizados',total.adicionales
+          )}
+
+          ${periodo.vista==='semana'
+            ? indicador(
+                'Ejercicios sin organizar',
+                total.sinOrganizar
+              )
+            : ''}
+        </div>
+
+        <div class="small" style="margin-top:14px">
+          Entregas: ${porcentaje} %
+        </div>
+
+        <div style="height:8px;margin-top:5px;
+          border-radius:8px;overflow:hidden;
+          background:var(--border)">
+          <div style="height:100%;
+            width:${porcentaje}%;background:#60a5fa">
+          </div>
+        </div>
+
+        ${total.corregidos?`
+          <h4 style="margin-top:18px">
+            Resultados de las autocorrecciones
+          </h4>
+
+          <div style="display:flex;height:18px;
+            border-radius:6px;overflow:hidden">
+
+            ${resultados.map(([label,n,color])=>`
+              <div style="width:${
+                n/total.corregidos*100
+              }%;background:${color}"></div>
+            `).join('')}
+
+          </div>
+
+          <div style="display:flex;gap:18px;
+            flex-wrap:wrap;margin-top:10px">
+
+            ${resultados.map(([label,n,color])=>`
+              <span class="small">
+                <span style="color:${color}">●</span>
+                ${esc(label)}: <strong>${n}</strong>
+              </span>
+            `).join('')}
+
+          </div>
+        `:''}
+
+        ${ayuda.length?`
+          <div style="margin-top:18px;padding:12px;
+            border:1px solid var(--border);
+            border-radius:10px">
+
+            <strong style="color:#dc2626">
+              Alumnado que necesita ayuda
+            </strong>
+
+            ${ayuda.map(a=>`
+              <div style="display:flex;
+                justify-content:space-between;
+                gap:12px;padding:7px 0">
+                <span>${esc(a.nombre)}</span>
+                <strong>
+                  ${a.ejercicios}
+                  ${a.ejercicios===1
+                    ? 'ejercicio':'ejercicios'}
+                </strong>
+              </div>
+            `).join('')}
+
+            <button type="button"
+              class="ghost"
+              id="workplan-show-help">
+              Ver alumnado que necesita atencion
+            </button>
+          </div>
+        `:''}
+
+        <div class="small" style="margin-top:12px">
+          Resultados declarados por el alumnado.
+          No equivalen a una calificacion docente.
+        </div>
+      </div>
+    `;
+
+    const boton=document.querySelector(
+      '#workplan-show-help'
+    );
+
+    if(boton){
+      boton.onclick=()=>{
+        workPlansFilter='atencion';
+        updateWorkPlanFilterButtons();
+        renderWorkPlans();
+      };
+    }
+  }
+
   function renderWorkPlans(){
     const box=document.querySelector('#planes-trabajo-lista');
     const dateInput=document.querySelector('#planes-trabajo-fecha');
     if(!box||!dateInput)return;
 
     const fecha=dateInput.value;
-    const plans=(workPlansCache||[]).filter(p=>(p.fecha_programada||p.fecha)===fecha);
+    if(!fecha)return;
+    const periodo=workPlanPeriod(fecha);
+    const plans=workPlanVisiblePlans(fecha);
+
+    renderWorkPlanCollectiveSummary(plans,periodo);
 
     if(!plans.length){
       box.innerHTML=`
         <div class="card" style="text-align:center;padding:34px 20px">
           <div style="font-size:30px;margin-bottom:8px">☑</div>
-          <strong>No hay planes para este día</strong>
+          <strong>No hay planes para el periodo seleccionado</strong>
           <div class="small" style="margin:6px 0 16px">
             Puedes preparar trabajo individual para uno o varios alumnos.
           </div>
@@ -13115,15 +13813,42 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
 
     const renderedPlans=plans.map(plan=>{
       const allAssignments=plan.assignments||[];
-      const assignments=allAssignments.filter(
-        a=>workPlanAssignmentMatchesFilter(a)
-      );
+
+      const assignments=allAssignments.filter(a=>{
+        const visibles=workPlanStepsForDate(plan,a,periodo);
+
+        if(plan.semana_inicio &&
+           periodo.vista==='dia' &&
+           !visibles.length)return false;
+
+        const ids=new Set(visibles.map(st=>Number(st.id)));
+
+        const asignacionVisible={
+          ...a,
+          step_progress:(a.step_progress||[]).filter(
+            pr=>ids.has(Number(pr.step_id))
+          )
+        };
+
+        return workPlanAssignmentMatchesFilter(
+          asignacionVisible
+        );
+      });
+
       const steps=plan.steps||[];
       const isActivityPlan=steps.length>0;
 
       if(!assignments.length)return '';
 
       const pupils=assignments.map(a=>{
+        const steps=workPlanStepsForDate(plan,a,periodo);
+        const isActivityPlan=steps.length>0;
+
+        const visiblePlan={
+          ...plan,
+          steps
+        };
+
         const name=a.nombre||workPlanStudentName(a.user_id);
         const estado=a.estado||'pendiente';
         const modo=a.modo||'autonomo';
@@ -13166,6 +13891,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
           (a.step_progress||[]).map(x=>[
             Number(x.step_id),
             {
+              ...x,
               completado:!!x.completado,
               completado_at:x.completado_at||null
             }
@@ -13282,6 +14008,8 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
               </span>
             </div>
 
+            ${workPlanCorrectionSummary(visiblePlan,a)}
+
             ${isActivityPlan?`
               <button type="button"
                 class="ghost workplan-detail-toggle"
@@ -13294,7 +14022,10 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
                 style="margin-top:10px;padding:10px 12px;
                 border-radius:10px;background:var(--panel2)">
 
-                ${stepRows}
+                ${(workPlanIsNew(visiblePlan) || workPlanCorrectionStats(visiblePlan,a).conSolucion ||
+                   workPlanCorrectionStats(visiblePlan,a).entregados)
+                  ? workPlanCorrectionRows(visiblePlan,a)
+                  : stepRows}
 
                 ${a.finalizado_at?`
                   <div class="small" style="margin-top:9px">
@@ -13417,7 +14148,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
         atencion:[
           '🙋',
           'Nadie ha indicado que necesite atención',
-          'Aquí aparecerán únicamente quienes marquen que necesitan revisión.'
+          'Aquí aparecerán quienes soliciten revisión o ayuda en algún ejercicio.'
         ],
         finalizados:[
           '🏁',
@@ -13696,39 +14427,203 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     };
   }
 
+
+  function captureWorkPlanUI(){
+    const box=document.querySelector('#planes-trabajo-lista');
+    const individual=document.querySelector('#student-workplans-list');
+
+    const abiertos=box
+      ? [...box.querySelectorAll('.workplan-detail-toggle')]
+          .filter(btn=>{
+            const detail=document.getElementById(
+              btn.dataset.detailId
+            );
+            return detail &&
+              !detail.classList.contains('hidden');
+          })
+          .map(btn=>btn.dataset.detailId)
+      : [];
+
+    const ejercicios=(root)=>root
+      ? [...root.querySelectorAll(
+          'details[data-workplan-exercise][open]'
+        )].map(el=>el.dataset.workplanExercise)
+      : [];
+
+    const desplazamientos=[
+      document.querySelector('main'),
+      document.querySelector('#planes-trabajo'),
+      box,
+      individual
+    ].filter(Boolean).map(el=>({
+      el,
+      top:el.scrollTop,
+      left:el.scrollLeft
+    }));
+
+    return {
+      abiertos,
+      ejercicios:ejercicios(box),
+      individuales:ejercicios(individual),
+      individualUser:Number(student()?.webUserId||0),
+      x:window.scrollX,
+      y:window.scrollY,
+      desplazamientos
+    };
+  }
+
+  function restoreWorkPlanUI(estado){
+    if(!estado)return;
+
+    const box=document.querySelector('#planes-trabajo-lista');
+    const individual=document.querySelector('#student-workplans-list');
+
+    estado.abiertos.forEach(id=>{
+      const detail=document.getElementById(id);
+      if(!detail)return;
+
+      detail.classList.remove('hidden');
+
+      const btn=box?.querySelector(
+        '[data-detail-id="'+id+'"]'
+      );
+
+      if(btn){
+        btn.textContent='▴ Ocultar seguimiento';
+      }
+    });
+
+    const restaurar=(root,ids)=>{
+      if(!root)return;
+
+      const abiertos=new Set(ids);
+
+      root.querySelectorAll(
+        'details[data-workplan-exercise]'
+      ).forEach(el=>{
+        el.open=abiertos.has(
+          el.dataset.workplanExercise
+        );
+
+        if(el.open){
+          let padre=el.parentElement;
+
+          while(padre && padre!==root){
+            if(padre.tagName==='DETAILS'){
+              padre.open=true;
+            }
+            padre=padre.parentElement;
+          }
+        }
+      });
+    };
+
+    restaurar(box,estado.ejercicios);
+
+    if(Number(student()?.webUserId||0)===
+       estado.individualUser){
+      restaurar(individual,estado.individuales);
+    }
+
+    requestAnimationFrame(()=>{
+      estado.desplazamientos.forEach(item=>{
+        if(item.el.isConnected){
+          item.el.scrollTop=item.top;
+          item.el.scrollLeft=item.left;
+        }
+      });
+
+      window.scrollTo(estado.x,estado.y);
+    });
+  }
+
+  var workPlanLoadError=false;
+
   async function loadWorkPlans(){
     const box=document.querySelector('#planes-trabajo-lista');
 
     if(!nativeInvoke){
-      if(box)box.innerHTML='<div class="small">Los planes de trabajo están disponibles en la aplicación de escritorio.</div>';
+      if(box){
+        box.innerHTML='<div class="small">Los planes de trabajo están disponibles en la aplicación de escritorio.</div>';
+      }
       return;
     }
 
+    if(workPlansRefreshing)return;
+
+    workPlansRefreshing=true;
+
+    const boton=document.querySelector('#workplans-refresh');
+    const teniaDatos=!!workPlansLastUpdated;
+
+    if(boton){
+      boton.disabled=true;
+      boton.textContent='↻ Actualizando…';
+    }
+
     try{
-      if(box)box.innerHTML='<div class="small">Cargando planes de trabajo…</div>';
-      workPlansCache=await nativeInvoke('workplans_list');
+      if(box && !teniaDatos){
+        box.innerHTML='<div class="small">Cargando planes de trabajo…</div>';
+      }
+
+      const nuevosPlanes=await nativeInvoke('workplans_list');
+
+      if(!Array.isArray(nuevosPlanes)){
+        throw new Error('Respuesta de planes no valida.');
+      }
+
+      // Capturar justo antes de reconstruir la interfaz.
+      const estado=captureWorkPlanUI();
+
+      workPlansCache=nuevosPlanes;
       workPlansLastUpdated=Date.now();
+      workPlanLoadError=false;
+
       updateWorkPlansFreshness();
       renderWorkPlans();
 
       const currentStudent=student();
+
       if(currentStudent){
         renderStudentWorkPlans(currentStudent);
       }
 
-      // Refrescar Evaluación cuando llegan nuevas reflexiones.
-      const notebookSection=document.querySelector('#notebook-student-focus');
-      if(notebookSection && !notebookSection.classList.contains('hidden')){
+      const notebookSection=document.querySelector(
+        '#notebook-student-focus'
+      );
+
+      if(notebookSection &&
+         !notebookSection.classList.contains('hidden')){
         renderNotebook();
       }
+
+      restoreWorkPlanUI(estado);
+
     }catch(err){
       console.error('workplans_list failed',err);
-      if(box)box.innerHTML=`
-        <div class="card">
-          <strong>No se pudieron cargar los planes de trabajo.</strong>
-          <div class="small" style="margin-top:6px">${esc(String(err))}</div>
-        </div>
-      `;
+
+      workPlanLoadError=true;
+
+      if(!teniaDatos && box){
+        box.innerHTML=`
+          <div class="card">
+            <strong>No se pudieron cargar los planes de trabajo.</strong>
+            <div class="small" style="margin-top:6px">
+              ${esc(String(err))}
+            </div>
+          </div>
+        `;
+      }
+
+      updateWorkPlansFreshness();
+
+    }finally{
+      workPlansRefreshing=false;
+
+      if(boton){
+        boton.disabled=false;
+        boton.textContent='↻ Actualizar';
+      }
     }
   }
 
@@ -14189,7 +15084,10 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
 
     const base=input.value||today();
     const d=new Date(base+'T12:00:00');
-    d.setDate(d.getDate()+days);
+    d.setDate(
+      d.getDate()+days*
+      (document.querySelector('#workplan-view')?.value==='semana'?7:1)
+    );
 
     const y=d.getFullYear();
     const m=String(d.getMonth()+1).padStart(2,'0');
@@ -14197,6 +15095,17 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
 
     input.value=`${y}-${m}-${day}`;
     renderWorkPlans();
+  }
+
+  const workPlanView=document.querySelector('#workplan-view');
+  const workPlanSubject=document.querySelector('#workplan-subject');
+
+  if(workPlanView){
+    workPlanView.onchange=()=>renderWorkPlans();
+  }
+
+  if(workPlanSubject){
+    workPlanSubject.onchange=()=>renderWorkPlans();
   }
 
   const previousWorkPlanDay=document.querySelector('#plan-dia-anterior');
@@ -14223,20 +15132,10 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   updateWorkPlanFilterButtons();
 
   const workPlansRefresh=document.querySelector('#workplans-refresh');
-  if(workPlansRefresh)workPlansRefresh.onclick=async()=>{
-    if(workPlansRefreshing)return;
-    workPlansRefreshing=true;
-    workPlansRefresh.disabled=true;
-    workPlansRefresh.textContent='↻ Actualizando…';
 
-    try{
-      await loadWorkPlans();
-    }finally{
-      workPlansRefreshing=false;
-      workPlansRefresh.disabled=false;
-      workPlansRefresh.textContent='↻ Actualizar';
-    }
-  };
+  if(workPlansRefresh){
+    workPlansRefresh.onclick=()=>loadWorkPlans();
+  }
 
   setInterval(updateWorkPlansFreshness,10000);
 
@@ -14536,53 +15435,137 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   const clear = document.getElementById('autonomo-ejercicios-limpiar');
   const input = document.getElementById('autonomo-ejercicio-enunciado');
   const output = document.getElementById('autonomo-ejercicios-borrador');
+
   if (!add || !clear || !input || !output) return;
+
   const ejercicios = [];
+
   window.autonomoEditorV2 = {
-    obtenerEjercicios: () => ejercicios.map((enunciado, i) => ({
+    obtenerEjercicios: () => ejercicios.map((ejercicio, i) => ({
       titulo: 'Ejercicio ' + (i + 1),
-      enunciado
+      enunciado: ejercicio.enunciado.trim(),
+      correccion: ejercicio.correccion.trim() || null
     })),
+
     limpiarEjercicios: () => {
       ejercicios.length = 0;
+      input.value = '';
       render();
     }
   };
+
+  const crearBoton = (texto, accion, desactivado = false) => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.textContent = texto;
+    boton.disabled = desactivado;
+    boton.addEventListener('click', accion);
+    return boton;
+  };
+
+  const mover = (i, destino) => {
+    if (destino < 0 || destino >= ejercicios.length) return;
+    const ejercicio = ejercicios.splice(i, 1)[0];
+    ejercicios.splice(destino, 0, ejercicio);
+    render();
+  };
+
+  const crearCampo = (nombre, valor, placeholder, cambio) => {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:block;margin:10px 0';
+
+    const texto = document.createElement('strong');
+    texto.textContent = nombre;
+
+    const campo = document.createElement('textarea');
+    campo.value = valor;
+    campo.placeholder = placeholder;
+    campo.rows = 4;
+    campo.maxLength = 20000;
+    campo.style.cssText = 'display:block;width:100%;margin-top:6px;resize:vertical;box-sizing:border-box';
+
+    campo.addEventListener('input', () => cambio(campo.value));
+
+    label.append(texto, campo);
+    return label;
+  };
+
   const render = () => {
     output.replaceChildren();
-    ejercicios.forEach((enunciado, i) => {
+
+    ejercicios.forEach((ejercicio, i) => {
       const item = document.createElement('div');
-      item.style.cssText = 'padding:12px;margin:8px 0;border:1px solid var(--border);border-radius:10px;white-space:pre-wrap';
-      const title = document.createElement('strong');
-      title.textContent = 'Ejercicio ' + (i + 1);
-      const body = document.createElement('p');
-      body.textContent = enunciado;
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Eliminar';
-      remove.addEventListener('click', () => {
-        ejercicios.splice(i, 1);
-        render();
-      });
-      item.append(title, body, remove);
+      item.style.cssText = 'padding:14px;margin:10px 0;border:1px solid var(--border);border-radius:10px';
+
+      const cabecera = document.createElement('div');
+      cabecera.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+
+      const titulo = document.createElement('strong');
+      titulo.textContent = 'Ejercicio ' + (i + 1);
+
+      const botones = document.createElement('div');
+      botones.style.cssText = 'display:flex;gap:6px';
+
+      botones.append(
+        crearBoton('↑', () => mover(i, i - 1), i === 0),
+        crearBoton('↓', () => mover(i, i + 1), i === ejercicios.length - 1),
+        crearBoton('Eliminar', () => {
+          if (!confirm('¿Eliminar este ejercicio y su corrección?')) return;
+          ejercicios.splice(i, 1);
+          render();
+        })
+      );
+
+      cabecera.append(titulo, botones);
+
+      const enunciado = crearCampo(
+        'Enunciado',
+        ejercicio.enunciado,
+        'Escribe el enunciado del ejercicio',
+        valor => { ejercicio.enunciado = valor; }
+      );
+
+      const correccion = crearCampo(
+        'Corrección (opcional)',
+        ejercicio.correccion,
+        'Escribe la solución o el procedimiento explicado...',
+        valor => { ejercicio.correccion = valor; }
+      );
+
+      const aviso = document.createElement('p');
+      aviso.className = 'small';
+      aviso.textContent = '🔒 Solución reservada para el panel de corrección.';
+
+      item.append(cabecera, enunciado, correccion, aviso);
       output.append(item);
     });
   };
+
   add.addEventListener('click', () => {
     const value = input.value.trim();
-    if (!value) { input.focus(); return; }
-    ejercicios.push(value);
+    if (!value) {
+      input.focus();
+      return;
+    }
+
+    ejercicios.push({
+      enunciado: value,
+      correccion: ''
+    });
+
     input.value = '';
     render();
     input.focus();
   });
+
   clear.addEventListener('click', () => {
-    if (!ejercicios.length || confirm('¿Vaciar los ejercicios del borrador?')) {
+    if (!ejercicios.length || confirm('¿Vaciar los ejercicios y sus correcciones?')) {
       ejercicios.length = 0;
       render();
     }
   });
 })();
+
 </script>
 
 </body>
