@@ -2693,7 +2693,35 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:18px">
+
+<div id="autonomo-pestanas" class="card"
+     style="margin-top:14px">
+  <div id="autonomo-selector-semanal"></div>
+  <div role="tablist"
+       style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" class="primary"
+            data-autonomo-tab="configuracion"
+            role="tab" aria-selected="true">
+      1. Configuración
+    </button>
+    <button type="button" class="ghost"
+            data-autonomo-tab="preparacion"
+            role="tab" aria-selected="false">
+      2. Preparar la semana
+    </button>
+    <button type="button" class="ghost"
+            data-autonomo-tab="planificacion"
+            role="tab" aria-selected="false">
+      3. Planificación y publicación
+    </button>
+    <button type="button" class="ghost"
+            data-autonomo-tab="seguimiento"
+            role="tab" aria-selected="false">
+      4. Seguimiento
+    </button>
+  </div>
+</div>
+<div data-autonomo-panel="configuracion" role="tabpanel">\n<div class="card" style="margin-top:18px">
         <h3>Horario semanal</h3>
         <p class="small">Aquí aparecerá el horario real del grupo, sincronizado con recursosdocentes.info.</p>
         <div id="autonomo-horario"></div>
@@ -2705,7 +2733,7 @@
         <div id="autonomo-sesiones"></div>
       </div>
 
-      <div class="card" style="margin-top:18px">
+      \n</div>\n<div data-autonomo-panel="preparacion" role="tabpanel" class="hidden">\n<div class="card" style="margin-top:18px">
         <div class="notebook-title-row">
           <div>
             <h3>Preparar la semana</h3>
@@ -2767,6 +2795,21 @@
               </label>
               <label class="full-span">Enunciado del ejercicio
                 <textarea id="autonomo-ejercicio-enunciado" rows="4" placeholder="Escribe o pega aquí un problema..."></textarea>
+
+<label style="display:block;margin-top:12px">
+  <strong>Corrección del ejercicio (opcional)</strong>
+  <textarea id="autonomo-ejercicio-correccion"
+            rows="4"
+            maxlength="20000"
+            placeholder="Escribe la solución o el procedimiento explicado..."
+            style="display:block;width:100%;margin-top:6px;resize:vertical;box-sizing:border-box"></textarea>
+</label>
+<p class="small">
+  🔒 El alumnado solo podrá consultar esta solución
+  cuando corresponda realizar la autocorrección.
+</p>
+
+
               </label>
             </div>
             <div class="actions" style="justify-content:flex-start;margin-top:12px">
@@ -2837,7 +2880,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:18px">
+      \n</div>\n<div data-autonomo-panel="planificacion" role="tabpanel" class="hidden">\n<div class="card" style="margin-top:18px">
         <h3>Planificación semanal</h3>
         <p class="small">Establece el tiempo de planificación y consulta el progreso del alumnado.</p>
         <div id="autonomo-planificacion">
@@ -2860,7 +2903,57 @@
           </div>
         </div>
       </div>
-    </section>
+    \n</div>\n<div data-autonomo-panel="seguimiento" role="tabpanel" class="hidden">\n
+<div class="card" style="margin-top:18px">
+  <h3>Seguimiento del trabajo autónomo</h3>
+  <p class="small">
+    Consulta las entregas, las respuestas originales
+    y las autocorrecciones del alumnado.
+  </p>
+  <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:16px 0">
+    <label>Vista
+      <select id="autonomo-seguimiento-vista">
+        <option value="semana">Semana completa</option>
+        <option value="dia">Por día</option>
+      </select>
+    </label>
+    <label id="autonomo-seguimiento-dia-label" class="hidden">Día
+      <select id="autonomo-seguimiento-dia">
+        <option value="0">Lunes</option>
+        <option value="1">Martes</option>
+        <option value="2">Miércoles</option>
+        <option value="3">Jueves</option>
+        <option value="4">Viernes</option>
+      </select>
+    </label>
+    <label>Asignatura
+      <select id="autonomo-seguimiento-materia">
+        <option value="">Todas las asignaturas</option>
+      </select>
+    </label>
+    <label>Alumnado
+      <select id="autonomo-seguimiento-alumno">
+        <option value="">Todo el alumnado</option>
+      </select>
+    </label>
+    <label>Estado
+      <select id="autonomo-seguimiento-estado">
+        <option value="todos">Todos</option>
+        <option value="pendientes">Con trabajo pendiente</option>
+        <option value="ayuda">Necesitan ayuda</option>
+        <option value="finalizados">Finalizados</option>
+      </select>
+    </label>
+    <button type="button" class="ghost"
+            id="autonomo-seguimiento-actualizar">
+      ↻ Actualizar
+    </button>
+    <span class="small" id="autonomo-seguimiento-actualizado"></span>
+  </div>
+  <div id="autonomo-seguimiento-resumen"></div>
+  <div id="autonomo-seguimiento-contenido"></div>
+</div>
+\n</div>\n</section>
 
     <section id="alumnado" class="section">
       <div class="card no-print" style="margin-bottom:18px">
@@ -3758,7 +3851,6 @@
     aula:['Plano del aula','Distribución editable del espacio y ubicación del alumnado.'],
     equipos:['Equipos cooperativos','Agrupamientos, roles y seguimiento del trabajo cooperativo.'],
     'planes-trabajo':['Planes de trabajo','Organiza el trabajo individual del alumnado y consulta su seguimiento diario.'],
-    'trabajo-autonomo':['Trabajo autónomo','Organiza las sesiones autónomas, la planificación semanal y el seguimiento del alumnado.'],
     'trabajo-autonomo':['Trabajo autónomo','Organiza las sesiones autónomas, la planificación semanal y el seguimiento del alumnado.'],
     asistencia:['Asistencia','Faltas, retrasos, justificadas y estadísticas persistentes.'],
     planificacion:['UP / Situaciones','Crea rápido, desarrolla currículo, programa sesiones y abre la clase que toca desde Inicio.'],
@@ -4897,6 +4989,11 @@
     if(!semanaAutonomoSeleccionada)semanaAutonomoSeleccionada=inicioSemanaTrabajoAutonomo();
 
     const semana=semanaTrabajoAutonomo(semanaAutonomoSeleccionada);
+
+    if(seguimientoAutonomoVisible()){
+      renderSeguimientoAutonomo();
+    }
+
     cargarBloquesAutonomo();
     cargarActividadesAutonomo();
     const rows=data.settings.timetable||[];
@@ -5016,8 +5113,15 @@
     const visible=rows.map((row,ri)=>({row,ri}))
       .filter(({row})=>(row.days||[]).some(x=>String(x||'').trim()&&String(x).trim()!=='-'));
 
-    box.innerHTML=`
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+
+    const selectorSemanal=document.querySelector(
+      '#autonomo-selector-semanal'
+    );
+
+    if(!selectorSemanal)return;
+
+    selectorSemanal.innerHTML=`
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
         <button type="button" data-autonomo-navegar="-7" title="Semana anterior">← Anterior</button>
         <strong>${esc(tituloSemana)}</strong>
         <button type="button" data-autonomo-navegar="7" title="Semana siguiente">Siguiente →</button>
@@ -5027,6 +5131,10 @@
           style="max-width:190px">
         <span class="small">Cada semana conserva su propia configuración</span>
       </div>
+    `;
+
+    box.innerHTML=`
+
       <div style="margin-bottom:18px;padding:14px;border:1px solid var(--border,#ddd);border-radius:12px">
         <strong>Asignaturas de Trabajo autónomo</strong>
         <p class="small">Marca las materias que quieres que organice el alumnado.</p>
@@ -5193,7 +5301,7 @@
       };
     });
 
-    box.querySelectorAll('[data-autonomo-navegar]').forEach(btn=>{
+    selectorSemanal.querySelectorAll('[data-autonomo-navegar]').forEach(btn=>{
       btn.onclick=()=>{
         const [y,m,d]=semanaAutonomoSeleccionada.split('-').map(Number);
         const fecha=new Date(y,m-1,d+Number(btn.dataset.autonomoNavegar));
@@ -5202,12 +5310,12 @@
       };
     });
 
-    box.querySelector('[data-autonomo-hoy]').onclick=()=>{
+    selectorSemanal.querySelector('[data-autonomo-hoy]').onclick=()=>{
       semanaAutonomoSeleccionada=inicioSemanaTrabajoAutonomo();
       cargarHorarioAutonomo();
     };
 
-    box.querySelector('#autonomo-semana').onchange=e=>{
+    selectorSemanal.querySelector('#autonomo-semana').onchange=e=>{
       const v=e.target.value;
       if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;
       const [y,m,d]=v.split('-').map(Number);
@@ -5247,6 +5355,37 @@
       };
     });
   }
+
+
+  function abrirPestanaAutonomo(nombre){
+    document.querySelectorAll('[data-autonomo-panel]')
+      .forEach(panel=>{
+        panel.classList.toggle(
+          'hidden',
+          panel.dataset.autonomoPanel!==nombre
+        );
+
+    if(nombre==='seguimiento'){
+      renderSeguimientoAutonomo();
+      loadWorkPlans();
+    }
+  });
+
+    document.querySelectorAll('[data-autonomo-tab]')
+      .forEach(btn=>{
+        const activa=btn.dataset.autonomoTab===nombre;
+        btn.classList.toggle('primary',activa);
+        btn.classList.toggle('ghost',!activa);
+        btn.setAttribute('aria-selected',String(activa));
+      });
+  }
+
+  document.querySelectorAll('[data-autonomo-tab]')
+    .forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        abrirPestanaAutonomo(btn.dataset.autonomoTab);
+      });
+    });
 
   function openSection(id){
 
@@ -13061,6 +13200,18 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   let workPlansLastUpdated=null;
   let workPlansRefreshing=false;
 
+
+  function seguimientoAutonomoVisible(){
+    const section=document.querySelector('#trabajo-autonomo');
+    const panel=document.querySelector(
+      '[data-autonomo-panel="seguimiento"]'
+    );
+
+    return !!section && !!panel &&
+      section.classList.contains('active') &&
+      !panel.classList.contains('hidden');
+  }
+
   function workPlansSectionVisible(){
     const section=document.querySelector('#planes-trabajo');
     return !!section && (
@@ -13457,10 +13608,28 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     return steps.filter(st=>ids.has(Number(st.id)));
   }
 
+
+  function workPlanIsWeekly(plan){
+    return !!String(plan.semana_inicio||'').trim();
+  }
+
+  function workPlanIndividualPlans(){
+    return (workPlansCache||[]).filter(
+      plan=>!workPlanIsWeekly(plan)
+    );
+  }
+
+  function workPlanWeeklyPlans(semana){
+    return (workPlansCache||[]).filter(
+      plan=>workPlanIsWeekly(plan)
+        && plan.semana_inicio===semana
+    );
+  }
+
   function workPlanVisiblePlans(fecha){
     const periodo=workPlanPeriod(fecha);
 
-    const candidates=(workPlansCache||[]).filter(p=>{
+    const candidates=workPlanIndividualPlans().filter(p=>{
       if(p.semana_inicio){
         if(periodo.vista==='semana'){
           return p.semana_inicio===periodo.inicio;
@@ -13780,6 +13949,236 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
       };
     }
   }
+
+
+  function renderSeguimientoAutonomo(){
+    const box=document.querySelector('#autonomo-seguimiento-contenido');
+    const resumen=document.querySelector('#autonomo-seguimiento-resumen');
+    if(!box||!resumen||!semanaAutonomoSeleccionada)return;
+
+    const vista=document.querySelector('#autonomo-seguimiento-vista').value;
+    const dia=document.querySelector('#autonomo-seguimiento-dia');
+    const materia=document.querySelector('#autonomo-seguimiento-materia');
+    const alumno=document.querySelector('#autonomo-seguimiento-alumno');
+    const estado=document.querySelector('#autonomo-seguimiento-estado').value;
+
+    document.querySelector('#autonomo-seguimiento-dia-label')
+      .classList.toggle('hidden',vista!=='dia');
+
+    const fecha=new Date(semanaAutonomoSeleccionada+'T12:00:00');
+    fecha.setDate(fecha.getDate()+Number(dia.value));
+
+    const periodo={
+      vista,
+      fecha:workPlanDateISO(fecha),
+      inicio:semanaAutonomoSeleccionada
+    };
+
+    const planes=workPlanWeeklyPlans(semanaAutonomoSeleccionada);
+
+    function actualizarOpciones(select,opciones,etiqueta){
+      const anterior=select.value;
+      select.replaceChildren(new Option(etiqueta,''));
+      [...opciones.entries()]
+        .sort((a,b)=>a[1].localeCompare(b[1],'es'))
+        .forEach(([id,nombre])=>{
+          select.add(new Option(nombre,id));
+        });
+      select.value=opciones.has(anterior)?anterior:'';
+    }
+
+    const materias=new Map();
+    const alumnos=new Map();
+
+    planes.forEach(plan=>{
+      if(plan.asignatura){
+        materias.set(
+          workPlanNormalizeSubject(plan.asignatura),
+          plan.asignatura
+        );
+      }
+      (plan.assignments||[]).forEach(a=>{
+        alumnos.set(
+          String(a.user_id),
+          a.nombre||workPlanStudentName(a.user_id)
+        );
+      });
+    });
+
+    actualizarOpciones(materia,materias,'Todas las asignaturas');
+    actualizarOpciones(alumno,alumnos,'Todo el alumnado');
+
+    const grupos=new Map();
+
+    const total={
+      ejercicios:0,
+      entregados:0,
+      completados:0,
+      soluciones:0,
+      consultados:0,
+      corregidos:0,
+      ayuda:0,
+      extras:0,
+      sinOrganizar:0
+    };
+
+    planes.forEach(plan=>{
+      if(materia.value &&
+         workPlanNormalizeSubject(plan.asignatura)!==materia.value)return;
+
+      (plan.assignments||[]).forEach(a=>{
+        if(alumno.value && String(a.user_id)!==alumno.value)return;
+
+        const steps=workPlanStepsForDate(plan,a,periodo);
+        if(!steps.length)return;
+
+        const visiblePlan={...plan,steps};
+        const st=workPlanCorrectionStats(visiblePlan,a);
+
+        const progress=new Map(
+          (a.step_progress||[]).map(pr=>[Number(pr.step_id),pr])
+        );
+
+        const nuevo=workPlanIsNew(plan);
+
+        const completados=steps.filter(step=>{
+          const pr=progress.get(Number(step.id));
+          return nuevo?!!pr?.respuesta_entregada_at:!!pr?.completado;
+        }).length;
+
+        const finalizado=completados===steps.length &&
+          (!nuevo||st.corregidos===st.conSolucion);
+
+        total.ejercicios+=steps.length;
+        total.entregados+=st.entregados;
+        total.completados+=completados;
+        total.soluciones+=st.conSolucion;
+        total.consultados+=st.consultados;
+        total.corregidos+=st.corregidos;
+        total.ayuda+=st.ayuda;
+        total.extras+=st.adicionales;
+
+        if(vista==='semana'){
+          steps.forEach(step=>{
+            const pr=progress.get(Number(step.id));
+            if(!pr?.fecha_planificada &&
+               !pr?.fecha_extra &&
+               !pr?.completado &&
+               !pr?.respuesta_entregada_at){
+              total.sinOrganizar++;
+            }
+          });
+        }
+
+        if(estado==='ayuda'&&!st.ayuda)return;
+        if(estado==='pendientes'&&finalizado)return;
+        if(estado==='finalizados'&&!finalizado)return;
+
+        const id=String(a.user_id);
+
+        if(!grupos.has(id)){
+          grupos.set(id,{
+            nombre:a.nombre||workPlanStudentName(a.user_id),
+            actividades:[]
+          });
+        }
+
+        grupos.get(id).actividades.push({
+          plan:visiblePlan,
+          asignacion:a,
+          completados,
+          finalizado
+        });
+      });
+    });
+
+    const indicador=(titulo,valor)=>`
+      <div style="padding:12px;border:1px solid var(--border);border-radius:10px">
+        <strong style="font-size:23px">${esc(String(valor))}</strong>
+        <div class="small">${esc(titulo)}</div>
+      </div>`;
+
+    resumen.innerHTML=total.ejercicios?`
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0">
+        ${indicador('Ejercicios realizados',total.completados+'/'+total.ejercicios)}
+        ${indicador('Respuestas entregadas',total.entregados)}
+        ${indicador('Soluciones consultadas',total.consultados+'/'+total.soluciones)}
+        ${indicador('Autocorrecciones',total.corregidos+'/'+total.soluciones)}
+        ${indicador('Ejercicios con dudas',total.ayuda)}
+        ${indicador('Adicionales',total.extras)}
+        ${vista==='semana'?indicador('Sin organizar',total.sinOrganizar):''}
+      </div>
+    `:'';
+
+    const abiertos=new Set(
+      [...box.querySelectorAll('details[open][data-autonomo-alumno]')]
+        .map(el=>el.dataset.autonomoAlumno)
+    );
+
+    const ejerciciosAbiertos=new Set(
+      [...box.querySelectorAll('details[open][data-workplan-exercise]')]
+        .map(el=>el.dataset.workplanExercise)
+    );
+
+    box.innerHTML=[...grupos.entries()]
+      .sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre,'es'))
+      .map(([id,grupo])=>`
+        <details data-autonomo-alumno="${esc(id)}"
+                 style="padding:14px;border:1px solid var(--border);border-radius:12px;margin:10px 0">
+          <summary style="cursor:pointer">
+            <strong>${esc(grupo.nombre)}</strong>
+            <span class="small">
+              · ${grupo.actividades.length} actividades
+            </span>
+          </summary>
+          ${grupo.actividades.map(item=>`
+            <div style="padding:12px;margin-top:12px;background:var(--panel2);border-radius:10px">
+              <strong>${esc(item.plan.asignatura||'')} · ${esc(item.plan.titulo||'Actividad')}</strong>
+              <div class="small">
+                ${item.completados}/${item.plan.steps.length} ejercicios realizados
+                · ${item.finalizado?'Finalizado':'Pendiente'}
+              </div>
+              ${workPlanCorrectionSummary(item.plan,item.asignacion)}
+              ${workPlanCorrectionRows(item.plan,item.asignacion)}
+            </div>
+          `).join('')}
+        </details>
+      `).join('')||'<p class="small">No hay actividades que coincidan con la selección.</p>';
+
+    box.querySelectorAll('details[data-autonomo-alumno]').forEach(el=>{
+      el.open=abiertos.has(el.dataset.autonomoAlumno);
+    });
+
+    box.querySelectorAll('details[data-workplan-exercise]').forEach(el=>{
+      el.open=ejerciciosAbiertos.has(el.dataset.workplanExercise);
+    });
+
+    const actualizado=document.querySelector('#autonomo-seguimiento-actualizado');
+
+    actualizado.textContent=workPlanLoadError
+      ? 'Error de actualización. Se muestran los últimos datos disponibles.'
+      : workPlansLastUpdated
+        ? 'Actualizado: '+new Date(workPlansLastUpdated).toLocaleTimeString('es-ES')
+        : 'Pendiente de actualizar';
+  }
+
+  [
+    'autonomo-seguimiento-vista',
+    'autonomo-seguimiento-dia',
+    'autonomo-seguimiento-materia',
+    'autonomo-seguimiento-alumno',
+    'autonomo-seguimiento-estado'
+  ].forEach(id=>{
+    document.getElementById(id)?.addEventListener(
+      'change',renderSeguimientoAutonomo
+    );
+  });
+
+  document.querySelector('#autonomo-seguimiento-actualizar')
+    ?.addEventListener('click',async()=>{
+      await loadWorkPlans();
+      renderSeguimientoAutonomo();
+    });
 
   function renderWorkPlans(){
     const box=document.querySelector('#planes-trabajo-lista');
@@ -14582,6 +14981,11 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
       updateWorkPlansFreshness();
       renderWorkPlans();
 
+      if(seguimientoAutonomoVisible()){
+        renderSeguimientoAutonomo();
+      }
+
+
       const currentStudent=student();
 
       if(currentStudent){
@@ -14603,6 +15007,11 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
       console.error('workplans_list failed',err);
 
       workPlanLoadError=true;
+
+      if(seguimientoAutonomoVisible()){
+        renderSeguimientoAutonomo();
+      }
+
 
       if(!teniaDatos && box){
         box.innerHTML=`
@@ -15140,7 +15549,9 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   setInterval(updateWorkPlansFreshness,10000);
 
   setInterval(()=>{
-    if(workPlansSectionVisible()&&!workPlansRefreshing){
+    if((workPlansSectionVisible() ||
+        seguimientoAutonomoVisible()) &&
+        !workPlansRefreshing){
       loadWorkPlans();
     }
   },180000);
@@ -15434,9 +15845,10 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   const add = document.getElementById('autonomo-ejercicio-anadir');
   const clear = document.getElementById('autonomo-ejercicios-limpiar');
   const input = document.getElementById('autonomo-ejercicio-enunciado');
+  const solucion = document.getElementById('autonomo-ejercicio-correccion');
   const output = document.getElementById('autonomo-ejercicios-borrador');
 
-  if (!add || !clear || !input || !output) return;
+  if (!add || !clear || !input || !output || !solucion) return;
 
   const ejercicios = [];
 
@@ -15450,6 +15862,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     limpiarEjercicios: () => {
       ejercicios.length = 0;
       input.value = '';
+      solucion.value = '';
       render();
     }
   };
@@ -15550,10 +15963,11 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
 
     ejercicios.push({
       enunciado: value,
-      correccion: ''
+      correccion: solucion.value.trim()
     });
 
     input.value = '';
+    solucion.value = '';
     render();
     input.focus();
   });
@@ -15561,6 +15975,8 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
   clear.addEventListener('click', () => {
     if (!ejercicios.length || confirm('¿Vaciar los ejercicios y sus correcciones?')) {
       ejercicios.length = 0;
+      input.value = '';
+      solucion.value = '';
       render();
     }
   });
