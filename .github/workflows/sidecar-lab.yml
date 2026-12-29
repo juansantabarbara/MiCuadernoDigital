@@ -1,0 +1,27 @@
+name: Sidecar · laboratory checks
+on:
+  push:
+    branches: ['sidecar/ventura-lab']
+    paths:
+      - 'prototypes/sidecar-apple/**'
+      - '.github/workflows/sidecar-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version
+      - name: Compile and smoke-test Mac listener
+        working-directory: prototypes/sidecar-apple
+        run: |
+          xcrun swiftc mac_listener.swift -o "$RUNNER_TEMP/mcd-sidecar-lab"
+          python3 smoke_test.py "$RUNNER_TEMP/mcd-sidecar-lab"
+      - name: Compile iPad simulator app and tests
+        working-directory: prototypes/sidecar-apple/MiCuaderno Sidecar
+        run: |
+          xcodebuild -project "MiCuaderno Sidecar.xcodeproj" -scheme "MiCuaderno Sidecar" -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sidecar-build" CODE_SIGNING_ALLOWED=NO build-for-testing
