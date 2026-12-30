@@ -9,7 +9,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.route(/^https?:\/\//,r=>r.abort());
  await page.addInitScript(()=>{
-  const initial={students:[{id:'pilot-a',name:'Alumno ficticio A',webUserId:101,status:'Estable',strengths:[],difficulties:[],attendance:100,coverage:0,feedbacks:0},{id:'pilot-b',name:'Alumno ficticio B',webUserId:102,status:'Estable',strengths:[],difficulties:[],attendance:100,coverage:0,feedbacks:0}],selectedStudentId:'pilot-a',intelligenceStudentId:'pilot-a',teachingGroups:[{id:'group1',name:'Grupo de prueba',studentIds:['pilot-a','pilot-b']}],attendance:{},instrumentEvidence:[]};
+  const initial={students:[{id:'pilot-a',name:'Alumno ficticio A',webUserId:101,status:'Estable',strengths:[],difficulties:[],attendance:100,coverage:0,feedbacks:0},{id:'pilot-b',name:'Alumno ficticio B',webUserId:102,status:'Estable',strengths:[],difficulties:[],attendance:100,coverage:0,feedbacks:0}],selectedStudentId:'pilot-a',intelligenceStudentId:'pilot-a',teachingGroups:[{id:'group1',name:'Grupo de prueba',studentIds:['pilot-a','pilot-b']}],attendance:{},instrumentEvidence:[],settings:{sidebarPinned:true}};
   const levels={101:['basico','intermedio','avanzado'],102:['nee','lector','lector']};
   const openAnswers=[{id:'answer-1',capitulo:2,pregunta:'Pregunta abierta ficticia',texto:'Respuesta de ensayo <img src=x onerror=alert(1)>',nivel:'basico'}];
   const observations=[{id:'q-1',area:'lengua',texto:'Pregunta de ensayo',nivel:'basico',origen:'capitulo2',paso:0,intentos:2,pistas:1,acierto:true,pendiente:true,fecha:'2026-12-30T12:00:00Z'}];
@@ -34,6 +34,8 @@ try{
  });
  await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
  await page.locator('#akc-group option').first().waitFor({state:'attached'});
+ await page.waitForFunction(()=>document.body.classList.contains('sidebar-pinned'));
+ assert.deepEqual(errors,[],'Startup errors');
  await page.locator('[data-mode="evaluacion"]').click();
  await page.locator('button[data-section="alumnado"]').click();
  await page.locator('#ak-clase > summary').click();
