@@ -1,0 +1,27 @@
+name: Attendance history · candidate checks
+on:
+  push:
+    branches: ['feature/attendance-history']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate version manifests and attendance logic
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');const l=require('./package-lock.json');const t=require('./src-tauri/tauri.conf.json');const c=fs.readFileSync('./src-tauri/Cargo.toml','utf8');const cl=fs.readFileSync('./src-tauri/Cargo.lock','utf8');if(p.version!==l.version||p.version!==l.packages[''].version||p.version!==t.version||!c.includes('version=\"'+p.version+'\"')||!cl.includes('name = \"micuadernodigital\"\nversion = \"'+p.version+'\"'))process.exit(1);console.log('Version aligned:',p.version)"
+          node tests/attendance-history.cjs
+      - name: Install browser test dependencies
+        run: |
+          npm ci
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Test attendance workflow in Chromium
+        run: node tests/attendance-browser.cjs
