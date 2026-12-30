@@ -11,6 +11,8 @@
     <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Sidecar busca tu Mac cercano y comprueba la conexión local. El laboratorio no accede al alumnado.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Escanea el código QR de emparejamiento del Mac. No guarda fotos.</string>
     <key>NSBonjourServices</key>
     <array><string>_micuaderno._tcp</string></array>
     <key>UILaunchScreen</key><dict/>

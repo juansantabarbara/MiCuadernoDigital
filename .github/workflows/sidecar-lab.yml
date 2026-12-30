@@ -21,6 +21,12 @@ jobs:
         run: |
           xcrun swiftc mac_listener.swift -o "$RUNNER_TEMP/mcd-sidecar-lab"
           python3 smoke_test.py "$RUNNER_TEMP/mcd-sidecar-lab"
+      - name: Test TLS pairing, restart, expiry and revocation
+        working-directory: prototypes/sidecar-apple
+        run: python3 test_tls.py
+      - name: Compile QR renderer
+        working-directory: prototypes/sidecar-apple
+        run: xcrun swiftc qr_display.swift -o "$RUNNER_TEMP/sidecar-qr"
       - name: Compile iPad simulator app and tests
         working-directory: prototypes/sidecar-apple/MiCuaderno Sidecar
         run: |
