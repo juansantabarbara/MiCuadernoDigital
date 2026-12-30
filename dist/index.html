@@ -2325,7 +2325,7 @@
 
     <div class="brand">
       <h1>MiCuadernoDigital</h1>
-      <p>v0.4.4-hotfix.1 · Diario + Evaluación + Calendario + Actuaciones</p>
+      <p>v0.4.11 · Diario + Evaluación + Calendario + Actuaciones</p>
     </div>
 
     <div class="mode-switch">
@@ -2540,7 +2540,67 @@
     </section>
 
     <section id="cuaderno" class="section">
-      <div class="card notebook-header">
+<details class="card no-print" id="ak-ev">
+ <summary>Academia Kanto · Evidencias por criterio <span id="ake-total"></span></summary>
+ <p class="small">Se guarda una evidencia por alumno y criterio en cada incorporación. Solo tu valoración cuenta para la evolución del criterio.</p>
+ <div class="ake-bar">
+  <label>Curso<select id="ake-grade"><option value="6">6.º</option><option value="5">5.º</option></select></label>
+  <label>Grupo docente<select id="ake-group"></select></label>
+  <label>Alumnado<select id="ake-student"></select></label>
+  <label>Origen<select id="ake-origin"><option value="pending">Pendiente de revisión</option><option value="all">Todo lo disponible</option><option value="done">Ya revisado</option></select></label>
+ </div>
+ <details id="ake-setup">
+  <summary>Configurar criterios por bloques</summary>
+  <p class="small">Se utiliza el banco de MiCuaderno. Marca los criterios disponibles para este curso. Solo se proponen vínculos cuando la pregunta aporta información. Para otros criterios añade una observación docente.</p>
+  <div id="ake-banks"></div>
+  <button type="button" class="ake-main" id="ake-save">Guardar criterios</button>
+ </details>
+ <div class="ake-bar">
+  <button type="button" class="ake-main" id="ake-fetch">Buscar evidencias</button>
+  <button type="button" id="ake-all">Marcar propuestas</button>
+  <button type="button" id="ake-none">Desmarcar</button>
+  <button type="button" class="ake-main" id="ake-add" disabled>Incorporar</button>
+ </div>
+ <p id="ake-info" role="status"></p>
+ <div id="ake-abiertas675"></div><div id="ake-preview"></div>
+ <details id="ake-book">
+  <summary id="ake-title">Evidencias incorporadas</summary>
+  <p class="small">Se muestran las evidencias del curso, grupo y alumnado elegidos, con independencia del archivo de revisiones. Retirar elimina solo la evidencia seleccionada de este cuaderno.</p>
+  <div id="ake-list"></div>
+ </details>
+</details>
+<style>
+#ak-ev{border-top:4px solid #197461;margin:0 0 16px;min-width:0}
+#ak-ev summary,.ake-profile summary{cursor:pointer;color:#115e50;font-weight:700;padding:8px 0}
+#ak-ev>summary{font-size:19px}
+#ak-ev details,#ak-ev .ake-item,.ake-profile{padding:10px 14px;border:1px solid #d5e4df;border-radius:12px;margin:9px 0;background:#fff;color:#203547;overflow-wrap:anywhere}
+#ak-ev .ake-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0}
+#ak-ev label{display:grid;gap:5px;font-weight:600;font-size:14px;min-width:0}
+#ak-ev .ake-bar label{flex:1 1 150px}
+#ak-ev :is(select,button,textarea){font:inherit;padding:9px 11px;color:#194d49;background:#fff;border:1px solid #b6d2ce;border-radius:9px;min-width:0;max-width:100%;margin:0}
+#ak-ev button,#ake-go{cursor:pointer;font-size:14px;font-weight:650}
+#ak-ev button.ake-main{background:#116854;color:white}
+#ak-ev button:disabled{opacity:.5;cursor:default}
+#ak-ev .ake-check{display:flex;align-items:flex-start;gap:8px;line-height:1.45;margin:9px 0;font-weight:500}
+#ak-ev input[type=checkbox]{width:17px;height:17px;flex-shrink:0;margin:2px 0;accent-color:#146854}
+#ake-banks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:10px}
+#ak-ev .ake-item{border-left:4px solid #499987}
+#ak-ev .ake-hint,#ake-info{background:#eef6f4;border-radius:8px;color:#23564f;font-size:14px;padding:10px}
+#ak-ev p,.ake-profile p{margin:8px 0;line-height:1.45}
+#ak-ev :is(#ake-list,#ake-preview){max-height:62vh;overflow:auto}
+#ak-ev textarea{width:100%;resize:vertical;min-height:60px}
+#ak-ev .ake-remove{color:#943d30}
+#ak-ev small{font-size:13px;color:#536975}
+#ak-ev :focus-visible{outline:3px solid #347fa0;outline-offset:2px}
+#ak-ev label.ake-check{display:flex;align-items:flex-start}
+#ak-ev .ake-check input{width:18px;height:18px;flex:none}
+#ak-ev .ake-check span{flex:1}
+#ak-ev .ake-item>label.ake-check{font-weight:700;font-size:16px;color:#115e50}
+#ak-ev .ake-item>details{border:none;margin:0;padding:0}
+#ak-ev .ake-item>details>summary{font-size:14px}
+</style>
+
+<div class="card notebook-header">
         <div class="notebook-title-row">
           <div>
             <h3>Cuaderno de evaluación</h3>
@@ -2956,6 +3016,51 @@
 \n</div>\n</section>
 
     <section id="alumnado" class="section">
+<details id="ak-clase" class="card no-print">
+ <summary><span>Academia Kanto <small>Vista de grupo</small></span><span id="akc-ind">Ver alumnado</span></summary>
+ <div class="akc-tools">
+  <label>Grupo docente<select id="akc-group"></select></label>
+  <label>Buscar por nombre<input id="akc-query" type="search" placeholder="Nombre del alumno" autocomplete="off"></label>
+  <button type="button" id="akc-refresh">Actualizar grupo</button><button type="button" id="ake-go">Evidencias del grupo</button>
+ </div>
+ <div id="akc-filters" aria-label="Filtrar por estado" role="group"></div>
+ <p id="akc-status" role="status" class="small"></p>
+ <div class="akc-table" tabindex="0" aria-label="Seguimiento del grupo">
+  <table><thead><tr><th>Alumnado</th><th>Por revisar</th><th>Comprensión</th><th>Matemáticas</th><th>Con pista</th><th>Leídos</th><th>Último guardado</th><th>Ficha</th></tr></thead><tbody id="akc-rows"></tbody></table>
+ </div>
+ <p class="small">Comprensión y Matemáticas muestran aciertos sobre intentos pendientes. Las pistas cuentan respuestas con ayuda. Los capítulos marcados como leídos son acumulados. Los intentos antiguos sin área solo cuentan en el total.</p>
+</details>
+<style>
+#ak-clase{border-top:4px solid #197461;margin-bottom:18px;min-width:0;max-width:100%;color:#1d3040}
+#ak-clase>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:20px;font-weight:750;cursor:pointer;list-style:none}
+#ak-clase>summary::-webkit-details-marker{display:none}
+#ak-clase summary small{font-size:14px;font-weight:500;color:#52677b;margin-left:10px}
+#akc-ind{font-size:14px;color:#116854}
+#akc-ind:after{content:" ＋"}#ak-clase[open] #akc-ind:after{content:" −"}
+#ak-clase .akc-tools,#akc-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0 12px}
+#ak-clase .akc-tools label{flex:1 1 190px;font-size:13px;font-weight:650;display:grid;gap:5px;min-width:0}
+#ak-clase :is(button,input,select),#akc-back{border-radius:10px;border:1px solid #c7d7d6;padding:10px 12px;font:inherit;background:#fff;color:#164f47;min-height:40px;margin:0}
+#ak-clase :is(input,select){width:100%;min-width:0;font-size:15px;color:#213343}
+#ak-clase button,#akc-back{cursor:pointer;font-size:14px;font-weight:650}
+#ak-clase :is(#akc-refresh,button[aria-pressed=true]){background:#126854;color:white;border-color:#126854}
+#ak-clase button:hover,#akc-back:hover{box-shadow:0 0 0 2px #8acbbb}
+#ak-clase button:disabled{opacity:.6;cursor:wait}
+#ak-clase button:focus-visible,#ak-clase summary:focus-visible{outline:3px solid #247a9c;outline-offset:3px}
+#ak-clase .akc-table{overflow:auto;max-height:54vh;border:1px solid #dae4e3;border-radius:12px;margin:10px 0}
+#ak-clase table{table-layout:auto;border-collapse:separate;border-spacing:0;width:100%;font-size:14px;margin:0}
+#ak-clase :is(td,th){padding:11px 9px;border:0;border-bottom:1px solid #e6edec;text-align:left;white-space:nowrap;vertical-align:middle}
+#ak-clase th{position:sticky;top:0;background:#f1f6f5;color:#384f5c;font-size:13px;z-index:1;text-transform:none;letter-spacing:normal}
+#ak-clase td:first-child{font-weight:650;white-space:normal;min-width:116px;overflow-wrap:anywhere}
+#ak-clase tbody tr:hover{background:#f7faf9}
+#ak-clase td button{padding:5px 10px;min-height:32px}
+#ak-clase .akc-tag{padding:5px 9px;border-radius:7px;background:#eff2f5;color:#455669;font-size:13px;font-weight:650}
+#ak-clase .pend{background:#fff0d6;color:#894811}
+#ak-clase .ok{background:#e2f5ee;color:#12654f}
+#ak-clase .err{background:#ffebe8;color:#963726}
+#ak-clase p{line-height:1.45;margin:10px 0 0}
+#akc-back{margin-bottom:14px}
+</style>
+
       <div class="card no-print" style="margin-bottom:18px">
         <h3>Gestión del alumnado</h3>
         <div id="student-chips"></div>
@@ -3029,7 +3134,56 @@
             </div>
           </div>
 
-          <div class="card" id="student-workplans-card">
+          <div class="card" id="kanto-card" style="border-top:4px solid #197461">
+ <button id="akc-back" class="no-print" type="button" hidden>← Volver al grupo</button><h3>Academia Kanto</h3><button type="button" class="no-print" id="ake-one">Evidencias de este alumno</button>
+ <div id="kanto-user" class="small"></div>
+ <div class="kn"><div><label for="kanto-level">Lectura</label><select id="kanto-level" disabled>   <option value="libre">Sin asignar · elección libre</option>
+   <option value="nee">Inicial · NEE</option>
+   <option value="basico">Básico</option>
+   <option value="intermedio">Intermedio</option>
+   <option value="avanzado">Avanzado</option>
+</select></div><div><label for="kanto-comp">Comprensión</label><select id="kanto-comp" disabled>   <option value="lector">Sin asignar · elección lector</option>
+   <option value="nee">Inicial · NEE</option>
+   <option value="basico">Básico</option>
+   <option value="intermedio">Intermedio</option>
+   <option value="avanzado">Avanzado</option>
+</select></div><div><label for="kanto-mat">Matemáticas</label><select id="kanto-mat" disabled>   <option value="lector">Sin asignar · elección lector</option>
+   <option value="nee">Inicial · NEE</option>
+   <option value="basico">Básico</option>
+   <option value="intermedio">Intermedio</option>
+   <option value="avanzado">Avanzado</option>
+</select></div></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap">  <button type="button" class="btn" id="kanto-check">Actualizar ficha</button>
+  <button type="button" class="btn" id="kanto-write" disabled>Guardar niveles</button>
+ </div>
+ <div id="kanto-info" class="small" role="status" aria-live="polite"></div>
+ <div id="kanto-progress"></div>
+ <style>
+ #kanto-card .kn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:16px 0}
+ #kanto-card .kn label{display:block;font-weight:650;margin-bottom:6px}
+ #kanto-card .kn select{width:100%;min-height:44px;font-size:15px;appearance:none;background:linear-gradient(45deg,transparent 50%,#146854 50%) calc(100% - 17px) 50%/6px 6px no-repeat,linear-gradient(135deg,#146854 50%,transparent 50%) calc(100% - 11px) 50%/6px 6px no-repeat,white;padding-right:28px}
+ #kanto-info{margin-top:10px}
+ #kanto-card :is(button,select){font:inherit;padding:9px 13px;border:1px solid #aebfc2;border-radius:10px;background:white;color:#1c3e42;width:auto;max-width:100%}
+ #kanto-card #kanto-check{background:#146854;color:white;border-color:#146854}
+ #kanto-card :disabled{opacity:.55}
+ #kanto-card :is(button:enabled,summary){cursor:pointer}
+ #kanto-progress:not(:empty){border-top:1px solid #d5e0df;margin-top:16px;padding-top:16px;overflow-wrap:anywhere;line-height:1.5}
+ #kanto-progress .kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}
+ #kanto-progress .kg div{background:#edf6f3;color:#29554f;padding:12px;border-radius:12px;font-size:13px}
+ #kanto-progress b{display:block;color:#11574b;font-size:19px}
+ #kanto-progress p{margin:6px 0;font-size:14px}
+ #kanto-progress summary{font-weight:650;color:#126957;padding:6px 0}
+ #kanto-progress .kr{border-left:3px solid #67aa98;padding-left:13px;margin:12px 0}
+ #kanto-progress h4{margin:15px 0 7px}
+ #kanto-progress .k-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 12px}
+ #kanto-progress .k-cab h4{margin:0}
+ #kanto-progress .k-revision{font-size:14px;font-weight:650;background:#edf6f3;color:#11574b;border:1px solid #98cbbf;margin-top:6px}
+ #kanto-progress .k-cab button{background:#146854;color:#fff}
+ #kanto-progress .k-revision:hover{background:#104f41;color:#fff}
+ #kanto-progress>details:last-child{border-top:1px solid #d5e0df;padding-top:8px;margin-top:16px}
+ </style>
+</div>
+<div class="card" id="student-workplans-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
               <div>
                 <h3 style="margin-bottom:4px">☑ Planes de trabajo</h3>
@@ -3687,7 +3841,7 @@
       <div class="card update-card no-print" style="margin-top:18px" id="update-card">
         <div class="update-head">
           <div><h3 style="margin-bottom:6px">Actualizaciones</h3><p style="margin:0">MiCuadernoDigital puede comprobar e instalar nuevas versiones firmadas sin volver a compilar a mano.</p></div>
-          <span class="update-state" id="update-state">Versión <span id="update-current">0.4.4-hotfix.1</span></span>
+          <span class="update-state" id="update-state">Versión <span id="update-current">0.4.11</span></span>
         </div>
         <div class="actions" style="justify-content:flex-start;margin-top:12px">
           <button class="secondary" id="update-check">Buscar actualizaciones</button>
@@ -3735,7 +3889,7 @@
 
 <script>
 (async () => {
-  const VERSION='0.4.4-hotfix.1';
+  const VERSION='0.4.11';
   const STORAGE_KEY='micuadernodigital_v34_data';
   const nativeInvoke=window.__TAURI__?.core?.invoke || null;
   const nativeMode=!!nativeInvoke;
@@ -5806,6 +5960,7 @@
 
         persistState();
         renderWebStudentsStatus();
+        renderStudentProfile();
         toast('Vinculaciones guardadas.');
       }
     );
@@ -5814,7 +5969,166 @@
     if(saveBtn)saveBtn.textContent='Guardar vinculaciones';
   }
 
+  function kantoGrupo(){
+    const root=document.getElementById('ak-clase')
+    if(!root)return
+    if(root.akRefresh){root.akRefresh();return}
+    const get=id=>document.getElementById('akc-'+id)
+    const group=get('group'),query=get('query'),refresh=get('refresh'),filters=get('filters'),body=get('rows'),status=get('status'),ind=get('ind'),back=get('back')
+    const cache=new Map()
+    const names={all:'Todos',pend:'Pendientes',ok:'Al día',none:'Sin partida',off:'Sin vincular',err:'Por comprobar'}
+    const order=['pend','err','wait','ok','none','off']
+    let filter='all',generation=0,signature='',busy=false,stamp='',loaded=false,anchor=''
+    const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
+    const make=(p,tag,text='',cls='')=>{
+      const e=document.createElement(tag);e.className=cls;e.textContent=text;p.append(e);return e
+    }
+    const buttonFor=(p,text,fn)=>{const b=make(p,'button',text);b.type='button';b.onclick=fn;return b}
+    const uid=s=>Number(s.webUserId||0)
+    const key=s=>JSON.stringify([s.id,uid(s)])
+    const linked=s=>Number.isSafeInteger(uid(s))&&uid(s)>0
+    const own=s=>data.students.some(x=>x.id===s.id)
+    const roster=()=>[...new Map(studentsForTeachingGroup(group.value).map(s=>[s.id,s])).values()]
+    const duplicate=s=>linked(s)&&data.students.filter(x=>uid(x)===uid(s)).length>1
+    function summary(r,id){
+      const s=r?.seguimiento
+      if(r?.id!==id||!s)throw Error()
+      if(s.estado==='nuevo')return {state:'none'}
+      if(s.estado!=='ok'||!s.archivo||!Array.isArray(s.retos))throw Error()
+      const a={total:0,help:0,lengua:[0,0],matematicas:[0,0],read:s.leidos.length,date:s.fecha}
+      for(const row of s.retos){
+        a.total+=row.bien+row.mal
+        a.help+=row.ayuda
+        for(const k of ['lengua','matematicas']){
+          const v=row.areas?.[k]
+          if(v){a[k][0]+=v.bien;a[k][1]+=v.bien+v.mal}
+        }
+      }
+      a.state=a.total?'pend':'ok'
+      return a
+    }
+    function entry(s){
+      if(!own(s))return {state:'off',note:'Externo'}
+      if(!linked(s))return {state:'off'}
+      if(duplicate(s))return {state:'err',note:'Vínculo duplicado'}
+      return cache.get(key(s))||{state:'wait'}
+    }
+    function draw(){
+      if(!root.open)return
+      const rows=roster().map(s=>({s,a:entry(s)}))
+      const nr=k=>rows.filter(r=>r.a.state===k).length
+      const total=rows.reduce((n,r)=>n+(r.a.total||0),0)
+      const pending=nr('pend')
+      ind.textContent=busy?'Consultando…':pending+(pending===1?' alumno pendiente':' alumnos pendientes')+(nr('err')?' · '+nr('err')+' por comprobar':'')
+      for(const b of filters.children){
+        const k=b.dataset.k
+        b.textContent=names[k]+' · '+(k==='all'?rows.length:nr(k))
+        b.setAttribute('aria-pressed',String(k===filter))
+      }
+      const show=rows.filter(({s,a})=>(filter==='all'||a.state===filter)&&norm(s.name).includes(norm(query.value)))
+      show.sort((x,y)=>order.indexOf(x.a.state)-order.indexOf(y.a.state)||(y.a.total||0)-(x.a.total||0)||x.s.name.localeCompare(y.s.name,'es'))
+      status.textContent=(busy?'Consultando · '+(rows.length-nr('wait'))+' de '+rows.length:'Última consulta del grupo · '+stamp)+' · '+total+(total===1?' respuesta pendiente':' respuestas pendientes')+' · '+show.length+' de '+rows.length+' visibles'+(nr('err')?' · Hay cuentas sin comprobar. Revisa los vínculos o actualiza el grupo.':'')
+      const target=document.createDocumentFragment()
+      const ratio=v=>v?.[1]?v[0]+' / '+v[1]:'—'
+      for(const {s,a} of show){
+        const tr=make(target,'tr')
+        make(tr,'td',s.name)
+        make(make(tr,'td'),'span',a.note||(a.state==='pend'?a.total+(a.total===1?' respuesta':' respuestas'):names[a.state]||'Consultando…'),'akc-tag '+a.state)
+        for(const value of [ratio(a.lengua),ratio(a.matematicas),a.help??'—',a.read??'—',a.date?new Date(a.date*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):'—'])make(tr,'td',String(value))
+        const action=make(tr,'td')
+        if(!own(s))action.textContent='Sin ficha local'
+        else if(!linked(s)||duplicate(s))buttonFor(action,'Vincular',()=>openWebStudentsManager())
+        else{
+          const b=buttonFor(action,'Abrir',()=>openOne(s))
+          b.dataset.ref=key(s);b.setAttribute('aria-label','Abrir ficha de '+s.name)
+        }
+      }
+      if(!show.length)make(make(target,'tr'),'td',!rows.length?'Este grupo no tiene alumnado.':busy?'Consultando…':filter==='pend'&&!query.value?'Sin respuestas pendientes en las cuentas comprobadas.':'No hay coincidencias.').colSpan=8
+      body.replaceChildren(target)
+    }
+    function stop(){
+      generation++;busy=false;refresh.disabled=false
+      refresh.textContent='Actualizar grupo'
+    }
+    async function load(){
+      stop()
+      const gen=generation
+      cache.clear()
+      loaded=true;busy=true;refresh.disabled=true;refresh.textContent='Actualizando…'
+      const work=roster().filter(s=>own(s)&&linked(s)&&!duplicate(s))
+      draw()
+      async function worker(){
+        while(gen===generation&&work.length){
+          const s=work.shift(),id=uid(s),ref=key(s)
+          if(!nativeInvoke){cache.set(ref,{state:'err'});continue}
+          try{
+            const r=await nativeInvoke('kanto_nivel',{id,action:'leer',level:'',previous:'',alias:''})
+            if(gen!==generation)return
+            if(key(s)===ref&&!cache.has(ref))cache.set(ref,summary(r,id))
+          }catch{if(gen===generation&&!cache.has(ref))cache.set(ref,{state:'err'})}
+          if(gen===generation)draw()
+        }
+      }
+      await Promise.all([worker(),worker(),worker()])
+      if(gen!==generation)return
+      stop()
+      stamp=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})
+      draw()
+    }
+    function openOne(s){
+      if(!own(s)||!linked(s)||duplicate(s))return
+      const card=document.getElementById('kanto-card')
+      const pending=document.getElementById('kanto-write')
+      if(pending&&!pending.disabled&&!confirm('Hay niveles sin guardar en la ficha abierta. ¿Descartar esos cambios?'))return
+      anchor=key(s)
+      data.selectedStudentId=s.id
+      delete card.dataset.current
+      save()
+      back.hidden=false
+      document.getElementById('kanto-check').click()
+      card.scrollIntoView({block:'start'})
+      back.focus({preventScroll:true})
+    }
+    back.onclick=()=>{
+      root.open=true;draw()
+      root.scrollIntoView({block:'start'})
+      const row=[...body.querySelectorAll('button')].find(b=>b.dataset.ref===anchor)
+      if(row){row.scrollIntoView({block:'nearest'});row.focus({preventScroll:true})}
+      else query.focus({preventScroll:true})
+    }
+    function sync(){
+      const next=JSON.stringify([data.students.map(s=>[key(s),s.name]),(data.teachingGroups||[]).map(g=>[g.id,g.name,g.studentIds]),(data.externalStudents||[]).map(s=>[s.id,s.name])])
+      if(next===signature)return
+      signature=next;stop();loaded=false;cache.clear();body.replaceChildren()
+      const old=group.value
+      group.replaceChildren(new Option('Todo el alumnado',''))
+      for(const g of data.teachingGroups||[])group.add(new Option(g.name||'Grupo sin nombre',g.id))
+      if([...group.options].some(o=>o.value===old))group.value=old
+      filter='all';query.value='';ind.textContent='Ver alumnado'
+      if(root.open)load()
+    }
+    root.akRefresh=sync
+    root.akUpdate=(s,r)=>{
+      if(!loaded||!roster().some(x=>key(x)===key(s)))return
+      try{cache.set(key(s),summary(r,uid(s)))}catch{cache.set(key(s),{state:'err'})}
+      draw()
+    }
+    for(const k of Object.keys(names)){
+      const b=buttonFor(filters,names[k],()=>{filter=k;draw()})
+      b.dataset.k=k
+    }
+    root.ontoggle=()=>{
+      if(root.open){sync();if(!busy)load()}
+      else{stop();loaded=false;cache.clear();body.replaceChildren();ind.textContent='Ver alumnado'}
+    }
+    group.onchange=()=>{filter='all';query.value='';load()}
+    query.oninput=draw
+    refresh.onclick=load
+    sync()
+  }
+
   function renderStudents(){
+    kantoGrupo();
     renderWebStudentsStatus();
     const box=document.querySelector('#student-chips');
     box.innerHTML=data.students.length?data.students.map(s=>`<button class="student-chip ${s.id===data.selectedStudentId?'active':''}" data-student="${esc(s.id)}">${esc(s.name)}</button>`).join(''):'<div class="empty">No hay alumnado.</div>';
@@ -5823,7 +6137,174 @@
     sel.innerHTML='<option value="">Grupo / general</option>'+data.students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     renderStudentProfile();
   }
+  function renderNivelKanto(st){
+    function resumen(s){
+      panel.replaceChildren()
+      const add=(parent,tag,text='',cls='')=>{
+        const el=document.createElement(tag)
+        el.className=cls
+        el.textContent=text
+        parent.append(el)
+        return el
+      }
+      const note=t=>add(panel,'p',t,'small')
+      if(!s)return note('Actualiza private/kanto_nivel.php para consultar la partida.')
+      if(s.estado==='nuevo')return note('Esta cuenta todavía no tiene una partida guardada.')
+      if(s.estado!=='ok')return note('No se pudo leer el progreso. Vuelve a consultar la ficha.')
+      const date=t=>new Date(t).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})
+      const time=ms=>{
+        const sec=Math.floor(ms/1000)
+        return sec>=3600?Math.floor(sec/3600)+' h '+Math.floor(sec%3600/60)+' min':sec>=60?Math.floor(sec/60)+' min '+sec%60+' s':sec+' s'
+      }
+      const m=s.medicion
+      add(panel,'strong','Último guardado · '+date(s.fecha*1000))
+      if(m?.zona)note('Última zona registrada · '+m.zona)
+      const grid=add(panel,'div','','kg')
+      function stat(n,title){
+        const cell=add(grid,'div')
+        add(cell,'b',String(n))
+        add(cell,'span',title)
+      }
+      stat(s.leidos.length+' / 76','Marcados como leídos')
+      stat(s.consultas,'Consultas al diccionario')
+      stat(s.vistos.length,'Especies vistas')
+      stat(s.capturados.length,'Especies capturadas')
+      if(m){
+        stat(time(m.activo),'Tiempo activo estimado')
+        stat(time(m.cap.reduce((a,c)=>a+c.ms,0)),'En el lector')
+        stat(time(m.cap.reduce((a,c)=>a+c.voz,0)),'Con narración')
+        stat(m.combates,'Combates iniciados')
+        note('Tiempos y combates desde el '+date(m.desde)+'. La narración se incluye en el tiempo del lector. El tiempo no mide la comprensión.')
+      }else note('Los tiempos y el número de combates se medirán al guardar con la versión 6.6.0.')
+      function detail(title){
+        const d=add(panel,'details')
+        add(d,'summary',title)
+        return d
+      }
+      const ids=[...new Set([...s.leidos,...(m?.cap||[]).map(c=>c.id)])].sort((a,b)=>a-b)
+      if(ids.length){
+        const d=detail('Actividad por capítulo')
+        for(const id of ids){
+          const c=m?.cap.find(x=>x.id===id)
+          add(d,'p','Cap. '+id+' · '+(s.leidos.includes(id)?'Marcado como leído':'Abierto')+' · '+(c?time(c.ms)+' en el lector · '+time(c.voz)+' con voz':'Sin tiempo registrado'))
+        }
+      }
+      if(s.vistos.length){
+        const d=detail('Pokédex')
+        add(d,'p','Capturados · '+(s.capturados.join(', ')||'Ninguno'))
+        add(d,'p','Solo vistos · '+(s.vistos.filter(x=>!s.capturados.includes(x)).join(', ')||'Ninguno'))
+      }
+      const labels={nee:'Inicial',basico:'Básico',intermedio:'Intermedio',avanzado:'Avanzado'}
+      const archivo=s.revisados||[]
+      const cuenta=s.retos.reduce((n,a)=>n+a.bien+a.mal,0)
+      function titulo(a){
+        if(a.tipo==='combate')return 'Preguntas de combate'
+        const [c,m]=a.tipo.split('-')
+        return 'Capítulo '+(a.tipo.split('-')[2]||1)+' · '+(m?'Comprensión '+labels[c]+' · Matemáticas '+labels[m]:'Nivel único '+labels[c])
+      }
+      function accion(target,modo,bloque,texto){
+        const b=add(target,'button',texto,'k-revision')
+        b.type='button'
+        b.onclick=()=>{
+          if(!vigente()||check.disabled)return
+          if(values()!==previous){info.textContent='Guarda los niveles o actualiza la ficha antes de revisar.';return}
+          const op=modo==='archivar'?'Archivar como revisado':'Volver a pendientes'
+          const que=bloque?titulo(bloque):'Todos los bloques pendientes'
+          if(confirm(op+' · '+st.name+' ('+alias+')\n'+que+'\nLa partida se conserva.'))enviar(modo,bloque?.tipo||'todos',s.marca)
+        }
+      }
+      const top=add(panel,'div','','k-cab')
+      add(top,'h4','Pendiente de revisar · '+cuenta+(cuenta===1?' respuesta':' respuestas'))
+      if(!s.archivo)note('Para activar el archivo, revisa la actualización de la API docente y la tabla kanto_revision_666.')
+      if(!cuenta)note(archivo.length?'Al día. Aquí aparecerán las respuestas nuevas.':'Todavía no hay respuestas guardadas.')
+      if(s.archivo&&s.retos.length>1)accion(top,'archivar',null,'Archivar todo lo pendiente')
+      function pintar(parent,a,previo){
+        const block=add(parent,'div','','kr')
+        add(block,'strong',titulo(a))
+        if(previo)add(block,'p','Revisado el '+date(a.fecha*1000)+(a.vigente?'':' · Ronda anterior'),'small')
+        if(a.parcial)add(block,'p','Nuevas desde la última revisión','small')
+        for(const [area,v] of Object.entries(a.areas||{})){
+          add(block,'p',(area==='lengua'?'Comprensión':'Matemáticas')+' · '+v.bien+' de '+(v.bien+v.mal)+' aciertos · Con pista '+v.ayuda)
+        }
+        add(block,'p',a.bien+(a.bien===1?' acierto':' aciertos')+' · '+a.mal+(a.mal===1?' error':' errores')+' · '+a.ayuda+(a.ayuda===1?' respuesta con pista':' respuestas con pista'))
+        if(a.tipo!=='combate'&&!a.parcial)add(block,'p',a.primera+' de 4 retos resueltos a la primera sin pista.')
+        if(a.revisar.length){
+          const d=add(block,'details')
+          add(d,'summary','Para repasar · Últimas respuestas con error o pista')
+          for(const row of [...a.revisar].reverse())add(d,'p',(row.ok?'Acierto':'Error')+(row.ayuda?' con pista':'')+' · '+row.texto)
+        }
+        if(s.archivo&&!previo)accion(block,'archivar',a,'Archivar como revisado')
+        if(previo&&a.vigente)accion(block,'reabrir',a,'Volver a pendientes')
+      }
+      for(const a of s.retos)pintar(panel,a,false)
+      if(archivo.length){
+        const d=detail('Revisado · '+archivo.length+(archivo.length===1?' bloque':' bloques'))
+        add(d,'p','Se guarda el último resumen por bloque, con hasta cinco respuestas para repasar. Al reabrir vuelven a pendientes todos los intentos de la ronda vigente.','small')
+        for(const a of [...archivo].sort((a,b)=>b.fecha-a.fecha))pintar(d,a,true)
+      }
+    }
+    const card=document.querySelector('#kanto-card')
+    if(!card)return
+    const get=s=>card.querySelector('#kanto-'+s)
+    const sel=get('level'),btn=get('write'),check=get('check'),info=get('info'),user=get('user')
+    const id=Number(st.webUserId||0)
+    const vinculado=Number.isSafeInteger(id)&&id>0
+    const key=JSON.stringify([st.id,id])
+    if(card.dataset.current===key)return
+    card.dataset.current=key
+    const turno=Symbol();card.kantoTurno=turno
+    const vigente=()=>card.kantoTurno===turno&&card.dataset.current===key&&student()?.id===st.id&&Number(st.webUserId||0)===id
+    const panel=get('progress')
+    panel.replaceChildren()
+    const controls=[sel,get('comp'),get('mat')]
+    const values=()=>JSON.stringify(controls.map(c=>c.value))
+    const lock=b=>controls.forEach(c=>c.disabled=b)
+    let previous='',alias=''
+    user.textContent=vinculado?'Cuenta de Aula Pro vinculada':'Sin cuenta de Aula Pro vinculada'
+    info.textContent=vinculado?'Actualiza la ficha para consultar y cambiar los niveles.':'Vincula la cuenta para poder asignar el nivel.'
+    controls.forEach(c=>c.selectedIndex=-1)
+    btn.disabled=true;lock(true)
+    check.disabled=!nativeInvoke
+    check.textContent=vinculado?'Actualizar ficha':'Vincular alumnado'
+    for(const c of controls)c.onchange=()=>{btn.disabled=!previous||values()===previous}
+    async function enviar(action,bloque,marca){
+      if(!vigente()||!vinculado||!nativeInvoke)return
+      const level=action==='asignar'?values():bloque||''
+      if(action==='asignar'){
+        if(!previous||level===previous||!confirm('¿Guardar estos niveles para '+st.name+' ('+alias+')?\n'+controls.map((c,i)=>['Lectura','Comprensión','Matemáticas'][i]+' · '+c.selectedOptions[0].textContent).join('\n')))return
+      }
+      panel.replaceChildren()
+      check.disabled=btn.disabled=true;lock(true)
+      info.textContent=action==='leer'?'Consultando…':'Guardando…'
+      try{
+        const r=await nativeInvoke('kanto_nivel',{id,action,level,previous:marca||previous,alias})
+        if(!vigente())return
+        if(r.id!==id||!['libre','nee','basico','intermedio','avanzado'].includes(r.level))throw Error('Respuesta inesperada.')
+        if(![r.comprension,r.matematicas].every(v=>['lector','nee','basico','intermedio','avanzado'].includes(v)))throw Error('Actualiza private/kanto_nivel.php y la tabla de áreas.')
+        alias=r.alias
+        user.textContent='Aula Pro · '+alias
+        sel.value=r.level
+        controls[1].value=r.comprension
+        controls[2].value=r.matematicas
+        previous=values()
+        lock(false)
+        if(marca&&r.seguimiento?.archivo!==true)throw Error('Actualiza la ficha para comprobar la revisión.')
+        document.getElementById('ak-clase')?.akUpdate?.(st,r)
+        try{resumen(r.seguimiento)}catch{panel.textContent='Progreso no disponible.'}
+        info.textContent=action==='archivar'?'Revisión guardada.':action==='reabrir'?'El bloque vuelve a estar pendiente.':(action==='asignar'?'Guardado. Se aplicará en la próxima entrada. ':'')+(r.level==='libre'?'El alumno puede elegir la lectura. ':'Lectura fijada. ')+'Las áreas con «Igual que lectura» siguen el nivel del texto. Las demás se mantienen fijas.'
+      }catch(e){
+        if(!vigente())return
+        previous=''
+        controls.forEach(c=>c.selectedIndex=-1)
+        document.getElementById('ak-clase')?.akUpdate?.(st,null)
+        info.textContent=String(e)
+      }finally{if(vigente())check.disabled=false}
+    }
+    check.onclick=vinculado?()=>enviar('leer'):()=>openWebStudentsManager()
+    btn.onclick=()=>enviar('asignar')
+  }
   function renderStudentProfile(){
+    document.getElementById('ak-clase')?.akRefresh?.();
     const st=student(); if(!st)return;
     const panel=document.querySelector('#alumnado .student-panel');
     const left=panel?.querySelector('.card'); if(!left)return;
@@ -5845,6 +6326,7 @@
       if(cols[2]) cols[2].innerHTML='<h4>Próximos pasos</h4><p>'+esc(st.next||'Recoger nuevas evidencias y revisar la evolución.')+'</p>';
     }
     renderTimeline(st.id);
+    renderNivelKanto(st);
     renderStudentWorkPlans(st);
 
     const diaryBtn=document.querySelector('#student-open-diary');
@@ -6780,7 +7262,372 @@
     renderStudent();
   }
 
+  function bloquesKanto669(rows){
+    const groups=new Map()
+    for(const e of rows){
+      const k=e.grade+' · '+e.area+' · '+e.criterionCode
+      if(!groups.has(k))groups.set(k,[])
+      groups.get(k).push(e)
+    }
+    return [...groups.values()]
+  }
+  function detalle669(parent,e){
+    if(!e.kanto.items)return
+    const d=document.createElement('details'),head=document.createElement('summary')
+    head.textContent='Ver preguntas y apoyos';d.append(head)
+    for(const x of e.kanto.items){
+      const p=document.createElement('p')
+      p.textContent=[x.day,x.site,x.texto,x.detalle,x.nota].filter(Boolean).join(' · ')
+      d.append(p)
+    }
+    parent.append(d)
+  }
+  function kantoEvidencias668(){
+    const root=document.getElementById('ak-ev')
+    if(!root)return
+    if(root.sync668){root.sync668();return}
+    const get=id=>document.getElementById('ake-'+id)
+    const grade=get('grade'),group=get('group'),who=get('student'),origin=get('origin'),info=get('info'),preview=get('preview'),addBtn=get('add')
+    const L='lengua_castellana',M='matematicas'
+    const presets={[L]:['4.1','4.2','6.1','7.1','7.2','8.1','9.2'],[M]:['1.1','1.2','2.1','2.2','2.3','5.2','6.2','7.1','7.2']}
+    const put=(p,t,v='',cls='')=>{const e=document.createElement(t);e.textContent=v;e.className=cls;p.append(e);return e}
+    const btn=(p,label,fn,cls)=>{const b=put(p,'button',label,cls);b.type='button';b.onclick=fn;return b}
+    const check=(p,label,yes)=>{const row=put(p,'label','','ake-check'),c=put(row,'input');c.type='checkbox';c.checked=yes;put(row,'span',label);return c}
+    const opts=(el,list,val)=>{el.replaceChildren();for(const [v,t] of list)el.add(new Option(t,v));if(list.some(([v])=>v===val))el.value=val}
+    const roster=()=>studentsForTeachingGroup(group.value).filter(s=>data.students.some(v=>v.id===s.id))
+    const students=()=>roster().filter(s=>!who.value||String(s.id)===who.value)
+    const bank=area=>ASTURIAS_CURRICULUM[grade.value][area]
+    const source=()=>data.instrumentEvidence||[]
+    const ours=ev=>ev.source==='kanto668'
+    const labels={nee:'Inicial',basico:'Básico',intermedio:'Intermedio',avanzado:'Avanzado'}
+    let signature='',run=0,proposals=[],dirty=false,chosen={},lastConfig=''
+    const chooseStudents=v=>opts(who,[['','Todo el grupo'],...roster().map(s=>[String(s.id),s.name])],v)
+    function setup(){
+      const banks=get('banks');banks.replaceChildren();dirty=false
+      const config=data.kantoCriterios668?.[grade.value]||presets
+      lastConfig=JSON.stringify(config)
+      for(const area of [L,M]){
+        const d=put(banks,'div'),buttons=put(d,'div','','ake-bar')
+        const fields=bank(area).map(c=>[c.code,check(d,c.code+' · '+c.text,config[area].includes(c.code))])
+        function mark(){
+          dirty=true;reset('Guarda los criterios antes de continuar.')
+        }
+        chosen[area]=fields
+        fields.forEach(([,x])=>x.onchange=mark)
+        btn(buttons,area===L?'Lectura y comprensión':'Problemas y perseverancia',()=>{for(const [code,x] of fields)x.checked=presets[area].includes(code);mark()})
+        btn(buttons,'Vaciar',()=>{for(const [,x] of fields)x.checked=false;mark()})
+      }
+    }
+    const selected=area=>chosen[area].filter(([,x])=>x.checked).map(([code])=>code)
+    let blocks=[]
+    const key=(r,c)=>JSON.stringify([r.st.id,r.area,c.code])
+    function counts(){
+      const keys=new Set()
+      for(const r of proposals)for(const x of r.links)if(x.box.checked)keys.add(key(r,x.c))
+      for(const {master,fields} of blocks){
+        const n=fields.filter(x=>x.checked).length
+        master.checked=n===fields.length;master.indeterminate=n>0&&n<fields.length
+      }
+      addBtn.disabled=!keys.size||dirty;addBtn.textContent='Incorporar · '+keys.size
+    }
+    function reset(text='Pulsa Buscar evidencias para consultar las partidas.'){
+      run++;get('abiertas675').replaceChildren();preview.replaceChildren();proposals=[];blocks=[];counts()
+      get('fetch').disabled=dirty
+      info.textContent=dirty?'Guarda los cambios de criterios antes de continuar.':text
+    }
+    function describe(a){
+      return (a.acierto?'Resuelta':'Último intento incorrecto')+' · '+a.intentos+(a.intentos===1?' intento':' intentos')+' · Con pista '+a.pistas+' · Adaptación '+(labels[a.nivel]||'sin registrar')
+    }
+    function suggestion(a){
+      if(a.area==='lengua'){
+        if(a.origen==='capitulo1'&&a.nivel==='avanzado'&&a.paso===1)return ['4.2','Analiza cómo influye el orden de la narración.']
+        return ['4.1','Localiza información o interpreta una pista del texto.']
+      }
+      if(a.origen==='capitulo1'&&a.nivel!=='nee')return ['5.2','Aplica el cálculo de tiempos a un horario cotidiano.']
+      return ['2.2','Resultado de un problema. La respuesta por sí sola no muestra qué estrategia eligió.']
+    }
+    const index=()=>new Set(source().filter(ours).flatMap(e=>(e.kanto.items||[e]).map(x=>JSON.stringify([x.indicatorId,e.area,e.criterionCode]))))
+    const stats=rows=>rows.filter(r=>r.a.acierto).length+' de '+rows.length+' resueltas · '+rows.filter(r=>r.a.pistas>0).length+' con pista'
+    function propose(groups,st,a,seen){
+      const area=a.area==='lengua'?L:M
+      const [suggest,why]=suggestion(a)
+      const id=JSON.stringify([st.id,Number(st.webUserId),a.id])
+      const options=bank(area).filter(c=>selected(area).includes(c.code)&&!seen.has(JSON.stringify([id,area,c.code])))
+      if(!options.length)return
+      const site=a.origen.startsWith('capitulo')?'Capítulo '+a.origen.slice(8)+' · Reto '+(a.paso+1):a.origen==='ruta1-pidgey'?'Ruta 1 · Pidgey':a.origen==='ruta1-spearow'?'Ruta 1 · Spearow':'Ruta 1 · Rattata'
+      const day=a.fecha&&Number.isFinite(Date.parse(a.fecha))?new Date(a.fecha).toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'}):''
+      const principal=options.find(c=>c.code===suggest)
+      const k=area+'-'+(principal?.code||'manual')
+      if(!groups.has(k))groups.set(k,{area,principal,rows:[]})
+      groups.get(k).rows.push({a,area,id,st,site,day,links:[],why,web:Number(st.webUserId),options})
+    }
+    function renderBlock(parent,{area,principal,rows}){
+      const box=put(parent,'div','','ake-item'),fields=[]
+      const title=AREA_LABELS[area]+' · '+(principal?principal.code+' · '+stats(rows):'Otros vínculos opcionales ('+rows.length+')')
+      if(principal){
+        const master=check(box,title,true)
+        master.onchange=()=>{for(const x of fields)x.checked=master.checked;counts()}
+        blocks.push({master,fields})
+        put(box,'small',principal.text)
+      }
+      const detail=put(box,'details')
+      put(detail,'summary',principal?'Ver preguntas y ajustar selección':title)
+      for(const row of rows){
+        const {a,site,day,options,links}=row
+        const part=put(detail,'div','','ake-item')
+        if(principal){
+          const field=check(part,a.texto,true)
+          field.onchange=counts;fields.push(field);links.push({c:principal,box:field,auto:true})
+        }else put(part,'strong',a.texto)
+        put(part,'small',[site,day,describe(a),a.pendiente?'':'Revisado'].filter(Boolean).join(' · '))
+        const alt=put(part,'details')
+        put(alt,'summary','Otros criterios y observación docente')
+        for(const c of options)if(c!==principal){
+          const field=check(alt,c.code+' · '+c.text,false)
+          field.onchange=counts;links.push({c,box:field,auto:false})
+        }
+        if(area===M)put(alt,'small','Para valorar la perseverancia, describe cómo revisó el error o cambió de estrategia.')
+        const note=put(alt,'textarea');note.placeholder='Justifica aquí los criterios adicionales';note.maxLength=800
+        proposals.push({...row,alt,note})
+      }
+    }
+    function abiertas675(registros){
+      const host=get('abiertas675')
+      host.replaceChildren()
+      if(!registros.length)return
+      const d=put(host,'details'),head=put(d,'summary')
+      const pending=()=>registros.filter(x=>!data.correcciones675?.[x.key]).length
+      function count(){head.textContent='Respuestas abiertas · '+pending()+' pendientes de '+registros.length+' · Todos los estados'}
+      count();d.open=pending()>0
+      put(d,'small','Corrección en este cuaderno, independiente de las notas y del archivo de actividades.')
+      for(const row of registros){
+        const {student,answer,key,web}=row
+        const box=put(d,'div','','ake-item')
+        put(box,'strong',student.name+' · Capítulo '+(answer.capitulo||1)+' · '+(labels[answer.nivel]||''))
+        put(box,'p',answer.pregunta)
+        const quote=put(box,'blockquote',answer.texto)
+        quote.style.whiteSpace='pre-wrap'
+        const bar=put(box,'div','','ake-bar'),status=put(box,'strong')
+        const render=()=>{
+          const v=data.correcciones675?.[key]
+          status.textContent=v==='bien'?'✓ Correcta':v==='mal'?'✗ Incorrecta':'Pendiente de revisión'
+          count()
+        }
+        for(const [v,t] of [['bien','Correcta'],['mal','Incorrecta'],['','Dejar pendiente']]){
+          btn(bar,t,()=>{
+            if(!students().some(s=>s.id===student.id&&Number(s.webUserId)===web)||!host.contains(box))return
+            const map={...data.correcciones675}
+            if(v)map[key]=v;else delete map[key]
+            data.correcciones675=map;render();save('Corrección de Kanto actualizada')
+          })
+        }
+        render()
+      }
+    }
+    async function fetchGroup(){
+      if(dirty)return
+      reset()
+      const gen=run,libres=[],faltan675=[]
+      get('fetch').disabled=true
+      const list=students(),jobs=[],errors=[],found=new Map()
+      let omit=0,missing=0,complete=0
+      for(const s of list){
+        const id=Number(s.webUserId)
+        if(!Number.isSafeInteger(id)||id<1){missing++;continue}
+        if(data.students.filter(t=>Number(t.webUserId)===id).length>1){errors.push(s.name+' (vínculo duplicado)');continue}
+        jobs.push({s,id})
+      }
+      const total=jobs.length
+      info.textContent='Consultando '+total+' cuentas…'
+      async function worker(){
+        while(gen===run&&jobs.length){
+          const {s,id}=jobs.shift()
+          try{
+            const r=await nativeInvoke('kanto_nivel',{id,action:'leer',level:'evidencias668',previous:'',alias:''})
+            if(gen!==run)return
+            const a=r.seguimiento
+            if(r.id!==id||Number(s.webUserId)!==id||!a)throw Error()
+            if(a.estado!=='nuevo'){
+              if(!a.archivo||!Array.isArray(a.observaciones))throw Error()
+              if(!Array.isArray(a.abiertas675))faltan675.push(id)
+              for(const answer of a.abiertas675||[])libres.push({student:s,answer,web:id,key:JSON.stringify([s.id,id,answer.id])})
+              omit+=a.omitidos||0
+              found.set(s.id,a.observaciones.filter(v=>origin.value==='all'||v.pendiente===(origin.value==='pending')))
+            }
+          }catch{if(gen===run)errors.push(s.name)}
+          if(gen===run)info.textContent='Consultando · '+(++complete)+' de '+total
+        }
+      }
+      await Promise.all([worker(),worker(),worker()])
+      if(run!==gen)return
+      get('fetch').disabled=false
+      abiertas675(libres.sort((x,y)=>x.student.name.localeCompare(y.student.name,'es')))
+      if(faltan675.length)put(get('abiertas675'),'p','Para leer respuestas abiertas actualiza private/kanto_nivel.php.')
+      const seen=index()
+      for(const s of list){
+        const groups=new Map()
+        for(const row of found.get(s.id)||[])propose(groups,s,row,seen)
+        if(!groups.size)continue
+        const d=put(preview,'details'),head=put(d,'summary')
+        const sorted=[...groups.values()].sort((a,b)=>Number(!!b.principal)-Number(!!a.principal)||a.area.localeCompare(b.area)||a.principal?.code.localeCompare(b.principal?.code))
+        const n=sorted.filter(x=>x.principal).length
+        head.textContent=s.name+' · '+(n?n+(n===1?' criterio':' criterios'):'Sin propuestas nuevas')
+        for(const g of sorted)renderBlock(d,g)
+        d.open=list.length===1
+      }
+      counts()
+      const n=blocks.reduce((sum,b)=>sum+b.fields.length,0)
+      info.textContent=(n?n+(n===1?' pregunta propuesta':' preguntas propuestas'):'Sin propuestas nuevas')+(missing?' · '+missing+' sin vincular':'')+(omit?' · '+omit+' intentos sin información suficiente':'')+(errors.length?' · Sin comprobar · '+errors.join(', '):'')
+    }
+    function commit(){
+      if(dirty)return
+      const buckets=new Map(),seen=index(),names=new Set()
+      for(const row of proposals){
+        const {a,area,id,st,site,day,links,note,alt,why,web}=row
+        for(const {box,c,auto} of links){
+          const fingerprint=JSON.stringify([id,area,c.code])
+          if(!box.checked||seen.has(fingerprint))continue
+          if(!students().some(s=>s.id===st.id&&Number(s.webUserId)===web)||data.students.filter(s=>Number(s.webUserId)===web).length!==1){reset('Vinculación modificada. Vuelve a consultar.');return}
+          if(!auto&&!note.value.trim()){
+            for(let el=alt;el;el=el.parentElement)if(el.tagName==="DETAILS")el.open=true;note.focus()
+            info.textContent='Justifica el vínculo adicional de '+st.name+' antes de incorporar.';return
+          }
+          names.add(st.id);seen.add(fingerprint)
+          const k=key(row,c)
+          if(!buckets.has(k))buckets.set(k,{area,st,c,rows:[]})
+          buckets.get(k).rows.push({...row,auto})
+        }
+      }
+      const batch=Array.from(buckets.values(),({area,st,c,rows},i)=>{
+        const now=new Date().toISOString(),id=uid('ak669')+'_'+i
+        const items=rows.map(({id,a,site,day,note,auto,why})=>({indicatorId:id,site,day,texto:a.texto,detalle:describe(a),nota:note.value.trim(),motivo:auto?why:'Vinculación docente'}))
+        const days=items.map(x=>x.day).filter(Boolean).sort()
+        const text=stats(rows),range=days.length&&days[0]!==days.at(-1)?days[0]+' – '+days.at(-1):''
+        return {id,source:'kanto668',studentId:st.id,applicationId:id,indicatorId:id,criterionKey:curriculumKey(c),criterionCode:c.code,criterionText:c.text,specificCompetence:c.ce,specificCompetenceText:c.ceText||'',descriptors:c.descriptors||'',area,areaLabel:AREA_LABELS[area],grade:grade.value,value:null,date:days.at(-1)||today(),activityName:'Kanto · '+text,instrumentName:'Academia Kanto · Observación',createdAt:now,updatedAt:now,kanto:{items,texto:text,detalle:[range,rows.reduce((n,r)=>n+r.a.intentos,0)+' intentos'].filter(Boolean).join(' · '),motivo:[...new Set(items.map(x=>x.motivo))].join(' '),nota:[...new Set(items.map(x=>x.nota).filter(Boolean))].join(' · ').slice(0,800),fechaReal:!!days.length}}
+      })
+      if(!batch.length||!confirm('¿Incorporar '+batch.length+' evidencias de '+names.size+' estudiante(s) en '+grade.value+'.º? Se guardarán sin nivel de logro. Comprueba que has excluido las partidas de prueba.'))return
+      data.instrumentEvidence=[...source(),...batch]
+      reset('Incorporadas '+batch.length+' evidencias. La revisión de Kanto se mantiene independiente.')
+      save('Evidencias incorporadas')
+      get('book').open=true
+    }
+    function edit(parent,e){
+      const box=put(parent,'div','', 'ake-item')
+      put(box,'strong',e.areaLabel+' · '+e.criterionCode+' · '+e.activityName)
+      put(box,'p',e.criterionText)
+      if(!e.kanto.items)put(box,'p',e.kanto.texto)
+      detalle669(box,e)
+      put(box,'small',e.kanto.detalle+' · '+(e.kanto.fechaReal?'Actividad ':'Incorporación ')+e.date)
+      put(box,'p',e.kanto.motivo)
+      const text=put(box,'textarea');text.maxLength=800;text.value=e.kanto.nota;text.placeholder='Observación docente'
+      const bar=put(box,'div','','ake-bar'),level=put(put(bar,'label','Nivel de logro'),'select')
+      opts(level,[['','Sin valorar'],...[1,2,3,4].map(v=>[String(v),v+' · '+evidenceLevelName(v)])],String(e.value||''))
+      btn(bar,'Guardar valoración',()=>{
+        if(!source().includes(e))return
+        if(level.value&&!text.value.trim()){info.textContent='Añade una observación que justifique el nivel.';text.focus();return}
+        if(!confirm('¿Actualizar esta evidencia? El nivel que elijas se reflejará en el perfil competencial.'))return
+        e.value=level.value?Number(level.value):null;e.kanto.nota=text.value.trim();e.updatedAt=new Date().toISOString()
+        save('Valoración actualizada')
+      })
+      btn(bar,'Retirar',()=>{
+        if(!confirm('¿Retirar esta evidencia del perfil y del cuaderno? La partida se conserva.'))return
+        data.instrumentEvidence=source().filter(x=>x!==e)
+        save('Evidencia retirada')
+      },'ake-remove')
+    }
+    function ledger(){
+      const box=get('list')
+      const byId=new Map(students().map(s=>[s.id,{s,items:[]}]))
+      for(const e of source())if(ours(e)&&e.grade===grade.value)byId.get(e.studentId)?.items.push(e)
+      const active=new Set([...box.children].filter(x=>x.open).map(x=>x.dataset.id))
+      box.replaceChildren()
+      let n=0
+      for(const {s,items} of byId.values()){
+        if(!items.length)continue
+        n+=items.length
+        const d=put(box,'details');d.dataset.id=s.id
+        put(d,'summary',s.name+' · '+items.length+' evidencias · '+items.filter(e=>e.value==null).length+' sin valorar')
+        const show=()=>{if(d.open&&d.children.length===1)for(const list of bloquesKanto669([...items].reverse())){
+          const group=put(d,'details'),e=list[0]
+          put(group,'summary',e.areaLabel+' · '+e.criterionCode+' · '+(list.length===1?e.kanto.texto:list.length+' registros')+' · '+list.filter(x=>x.value==null).length+' sin valorar')
+          for(const row of list)edit(group,row)
+        }}
+        d.ontoggle=show;d.open=active.has(String(s.id))||!!who.value;show()
+      }
+      get('title').textContent='Evidencias incorporadas · '+n
+      get('total').textContent=' · '+source().filter(ours).length
+      if(!n)put(box,'p','Sin evidencias para esta selección.')
+    }
+    function sync(){
+      const sign=JSON.stringify([data.students.map(s=>[s.id,s.name,s.webUserId]),(data.teachingGroups||[]).map(g=>[g.id,g.name,g.studentIds])])
+      if(sign!==signature){
+        signature=sign
+        opts(group,[['','Todo el alumnado'],...(data.teachingGroups||[]).map(g=>[g.id,g.name])],group.value)
+        chooseStudents(who.value);reset()
+      }
+      if(!dirty&&lastConfig!==JSON.stringify(data.kantoCriterios668?.[grade.value]||presets)){setup();reset()}
+      ledger()
+    }
+    get('save').onclick=()=>{
+      data.kantoCriterios668={...data.kantoCriterios668,[grade.value]:{[L]:selected(L),[M]:selected(M)}}
+      data.kantoCurso668=grade.value
+      setup();reset('Criterios guardados para '+grade.value+'.º. Pulsa Buscar evidencias.');save('Configuración guardada')
+    }
+    grade.value=data.kantoCurso668==='5'?'5':'6'
+    let lastGrade=grade.value
+    grade.onchange=()=>{
+      if(dirty&&!confirm('¿Descartar los cambios de criterios sin guardar?')){grade.value=lastGrade;return}
+      lastGrade=grade.value;setup();reset();ledger()
+    }
+    group.onchange=()=>{chooseStudents('');reset();ledger()}
+    who.onchange=origin.onchange=()=>{reset();ledger()}
+    get('fetch').onclick=fetchGroup
+    get('add').onclick=commit
+    for(const mode of ['all','none'])get(mode).onclick=()=>{for(const r of proposals)for(const x of r.links)x.box.checked=mode==='all'&&x.auto;counts()}
+    get('one').onclick=()=>{
+      const st=student()
+      if(!st)return
+      applyMode('evaluacion',false)
+      openSection('cuaderno');root.open=true
+      if(dirty){get('setup').open=true;return}
+      group.value='';group.onchange()
+      who.value=String(st.id);who.onchange()
+      origin.value='pending'
+      root.scrollIntoView({block:'start'})
+      fetchGroup()
+    }
+    get('go').onclick=()=>{
+      applyMode('evaluacion',false)
+      if(dirty){root.open=true;openSection('cuaderno');return}
+      group.value=document.getElementById('akc-group').value
+      group.onchange();origin.value='pending'
+      root.open=true;openSection('cuaderno')
+      root.scrollIntoView({block:'start'})
+      fetchGroup()
+    }
+    root.sync668=sync
+    setup();sync()
+  }
+  function kantoPerfil668(box,sid){
+    const rows=(data.instrumentEvidence||[]).filter(e=>e.source==='kanto668'&&e.studentId===sid)
+    if(!rows.length)return
+    const d=document.createElement('details');d.className='ake-profile'
+    const title=document.createElement('summary');title.textContent='Academia Kanto · '+rows.length+' evidencias · '+rows.filter(e=>e.value==null).length+' sin valorar';d.append(title)
+    for(const list of bloquesKanto669([...rows].reverse())){
+      const group=document.createElement('details'),head=document.createElement('summary'),first=list[0]
+      head.textContent=[first.grade+'.º',first.areaLabel,first.criterionCode,list.length===1?first.kanto.texto:list.length+' registros'].join(' · ')
+      group.append(head);d.append(group)
+      for(const e of list){
+        const p=document.createElement('p')
+        p.textContent=[e.date,e.activityName,e.kanto.items?'':e.kanto.texto,e.kanto.detalle,e.kanto.nota,e.value==null?'Sin valorar':evidenceLevelName(e.value)].filter(Boolean).join(' · ')
+        group.append(p);detalle669(group,e)
+      }
+    }
+    box.prepend(d)
+  }
+
   function renderNotebook(){
+    kantoEvidencias668();
     syncCurricularEvidenceColumns();
     const section=document.querySelector('#cuaderno');if(!section)return;
 
@@ -8903,7 +9750,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
 
   function studentInstrumentCriterionSummary(studentId){
     const evidence=(data.instrumentEvidence||[])
-      .filter(ev=>ev.studentId===studentId)
+      .filter(ev=>ev.studentId===studentId&&(ev.source!=="kanto668"||[1,2,3,4].includes(ev.value)))
       .sort((a,b)=>{
         const byDate=(a.date||'').localeCompare(b.date||'');
         if(byDate!==0) return byDate;
@@ -9010,7 +9857,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     }
 
     const evidence=(data.instrumentEvidence||[])
-      .filter(ev=>ev.studentId===sid)
+      .filter(ev=>ev.studentId===sid&&(ev.source!=="kanto668"||[1,2,3,4].includes(ev.value)))
       .sort((a,b)=>{
         const byDate=(a.date||'').localeCompare(b.date||'');
         if(byDate!==0) return byDate;
@@ -9074,7 +9921,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
       ${!evidence.length ? `
         <div class="card">
           <div class="empty">
-            Todavía no hay evidencias curriculares generadas mediante instrumentos para ${esc(st.name)}.
+            Todavía no hay valoraciones de instrumentos para ${esc(st.name)}.
           </div>
         </div>
       ` : [...groups.entries()].map(([area,ceMap])=>`
@@ -9470,6 +10317,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
       `).join('')}
     `;
 
+    kantoPerfil668(box,sid);
     const select=document.querySelector('#competency-profile-student');
     if(select){
       select.onchange=e=>{
@@ -12655,7 +13503,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     const state=document.querySelector('#update-state'),msg=document.querySelector('#update-message'),notes=document.querySelector('#update-notes'),btn=document.querySelector('#update-install');
     if(!nativeMode){state.className='update-state warn';msg.textContent='Las actualizaciones automáticas solo están disponibles en la aplicación de escritorio.';return}
     state.className='update-state';msg.textContent='Buscando actualizaciones…';notes.textContent='';btn.classList.add('hidden');
-    try{const r=await nativeInvoke('check_for_update');pendingUpdateVersion=r.version||'';if(r.available){state.className='update-state warn';state.textContent=`Nueva versión ${r.version}`;msg.textContent='Hay una actualización firmada disponible.';notes.textContent=r.notes||'';btn.classList.remove('hidden')}else{state.className='update-state ok';state.textContent=`Versión ${r.current_version||'0.4.4-hotfix.1'}`;msg.textContent='MiCuadernoDigital está actualizado.'}}
+    try{const r=await nativeInvoke('check_for_update');pendingUpdateVersion=r.version||'';if(r.available){state.className='update-state warn';state.textContent=`Nueva versión ${r.version}`;msg.textContent='Hay una actualización firmada disponible.';notes.textContent=r.notes||'';btn.classList.remove('hidden')}else{state.className='update-state ok';state.textContent=`Versión ${r.current_version||'0.4.11'}`;msg.textContent='MiCuadernoDigital está actualizado.'}}
     catch(err){state.className='update-state error';state.textContent='No se pudo comprobar';msg.textContent=String(err)}
   }
   async function installAppUpdate(){

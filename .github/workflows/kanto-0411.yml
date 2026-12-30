@@ -1,0 +1,175 @@
+name: Kanto 0.4.11 · verify and publish
+on:
+  push:
+    branches: [release/kanto-0.4.11, main]
+    paths:
+      - 'dist/index.html'
+      - 'src-tauri/src/lib.rs'
+      - 'src-tauri/Cargo.toml'
+      - 'src-tauri/Cargo.lock'
+      - 'src-tauri/tauri.conf.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/kanto-*.cjs'
+      - '.github/workflows/kanto-0411.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kanto-0411-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.version.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: version
+        shell: bash
+        run: |
+          if [ "$(node -p 'require("./package.json").version')" = '0.4.11' ]; then
+            echo 'candidate=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'candidate=false' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.candidate == 'true'
+        run: node tests/kanto-version.cjs
+      - if: steps.version.outputs.candidate == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/kanto-tests" --no-save playwright@1.58.2
+          "$RUNNER_TEMP/kanto-tests/node_modules/.bin/playwright" install --with-deps chromium
+      - if: steps.version.outputs.candidate == 'true'
+        run: NODE_PATH="$RUNNER_TEMP/kanto-tests/node_modules" node tests/kanto-browser.cjs
+  prepare:
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.candidate == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: app-v0.4.11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Keep the release in draft until all builds pass
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only the verified main commit may be tagged; never overwrite another tag.
+          if git rev-parse --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+            test "$(git rev-list -n 1 "$TAG")" = "$GITHUB_SHA"
+          else
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+          if gh release view "$TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft-status" 2>/dev/null; then
+            test "$(cat "$RUNNER_TEMP/draft-status")" = true
+          else
+            gh release create "$TAG" --verify-tag --draft --title 'MiCuadernoDigital v0.4.11' --notes 'Integración docente de Academia Kanto: niveles, seguimiento, evidencias curriculares y corrección de respuestas abiertas. Conserva la configuración y los datos del cuaderno. Sidecar e historial de asistencia no están incluidos.'
+          fi
+  mac:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - name: Build signed macOS update
+        uses: tauri-apps/tauri-action@v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        with:
+          tagName: app-v0.4.11
+          releaseName: 'MiCuadernoDigital v0.4.11'
+          releaseDraft: true
+          prerelease: false
+          args: --target ${{ matrix.target }}
+  windows:
+    needs: mac
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - name: Build signed Windows update
+        uses: tauri-apps/tauri-action@v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        with:
+          tagName: app-v0.4.11
+          releaseName: 'MiCuadernoDigital v0.4.11'
+          releaseDraft: true
+          prerelease: false
+          args: --bundles nsis,msi
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: app-v0.4.11
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the draft, updater manifest and signed artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json isDraft,assets,tagName > "$RUNNER_TEMP/release.json"
+          gh release download "$TAG" --pattern latest.json --pattern '*.sig' --dir "$RUNNER_TEMP/kanto-artifacts"
+          python3 - <<'PY'
+          import os,json,pathlib,urllib.parse
+          temp=pathlib.Path(os.environ['RUNNER_TEMP']);root=temp/'kanto-artifacts'
+          r=json.loads((temp/'release.json').read_text());m=json.loads((root/'latest.json').read_text());assets={a['name'] for a in r['assets']}
+          assert r['isDraft'] and r['tagName']=='app-v0.4.11', 'Release must still be a draft'
+          assert m['version'].lstrip('v')=='0.4.11', 'Wrong updater version'
+          for name in ['MiCuadernoDigital_0.4.11_aarch64.dmg','MiCuadernoDigital_0.4.11_x64.dmg']:
+              assert name in assets, f'Missing {name}'
+          assert any(n.endswith('.msi') for n in assets) and any(n.endswith('-setup.exe') for n in assets), 'Missing Windows installers'
+          for key in ['darwin-aarch64','darwin-x86_64','windows-x86_64']:
+              entry=m['platforms'][key];u=urllib.parse.urlparse(entry['url']);name=urllib.parse.unquote(u.path.rsplit('/',1)[1]);sig=name+'.sig'
+              assert u.scheme=='https' and u.netloc=='github.com' and '/juansantabarbara/MiCuadernoDigital/releases/download/app-v0.4.11/' in u.path, f'Unexpected update URL {key}'
+              assert name in assets and sig in assets and (root/sig).is_file(), f'Missing updater asset or signature {key}'
+              assert entry['signature'].strip()==(root/sig).read_text().strip() and len(entry['signature'])>100, f'Signature mismatch {key}'
+          print('Verified signed manifests and all three platforms')
+          PY
+      - name: Publish only after successful validation of every platform
+        run: gh release edit "$TAG" --draft=false --latest

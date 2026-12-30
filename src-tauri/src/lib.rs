@@ -430,6 +430,28 @@ struct WorkplansStudentsResponse {
 }
 
 #[tauri::command]
+async fn kanto_nivel(id: i64, action: String, level: String, previous: String, alias: String) -> Result<serde_json::Value, String> {
+    if id <= 0 || !matches!(action.as_str(), "leer" | "asignar" | "archivar" | "reabrir") {
+        return Err("Comprueba la vinculación con Aula Pro.".into());
+    }
+    let token = countdown_keychain_get()?;
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(15))
+        .build().map_err(|_| "No se pudo preparar la conexión.".to_string())?;
+    let res = client.post("https://recursosdocentes.info/private/kanto_nivel.php")
+        .bearer_auth(token)
+        .json(&serde_json::json!({"id":id,"action":action,"level":level,"previous":previous,"alias":alias}))
+        .send().await.map_err(|_| "Sin respuesta de Aula Pro. Comprueba el nivel antes de repetir.".to_string())?;
+    let status = res.status();
+    let result: serde_json::Value = res.json().await.map_err(|_| format!("Revisa la API de Kanto ({status})."))?;
+    if !status.is_success() || result["ok"].as_bool()!=Some(true) || result["id"].as_i64()!=Some(id) {
+        return Err(result["error"].as_str().unwrap_or("No se pudo confirmar el nivel.").to_string());
+    }
+    Ok(result)
+}
+
+#[tauri::command]
 async fn workplans_students() -> Result<Vec<WorkplansStudent>, String> {
     let token = countdown_keychain_get()?;
 
@@ -2485,6 +2507,7 @@ pub fn run() {
             countdown_calendar_sync,
             countdown_save,
             countdown_delete,
+            kanto_nivel,
             workplans_students,
             workplans_list,
             workplans_save,

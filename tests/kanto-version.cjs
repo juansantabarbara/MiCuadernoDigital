@@ -1,0 +1,16 @@
+const fs=require('node:fs');const assert=require('node:assert/strict');const vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');const version='0.4.11';
+const pkg=JSON.parse(read('package.json')),lock=JSON.parse(read('package-lock.json')),conf=JSON.parse(read('src-tauri/tauri.conf.json'));
+assert.equal(pkg.version,version);assert.equal(lock.version,version);assert.equal(lock.packages[''].version,version);assert.equal(conf.version,version);
+assert.equal(conf.identifier,'es.micuadernodigital.app');assert.equal(conf.app.windows[0].title,'MiCuadernoDigital');
+assert.equal(conf.bundle.createUpdaterArtifacts,true);assert.match(conf.plugins.updater.endpoints[0],/releases\/latest\/download\/latest\.json$/);
+assert.match(read('src-tauri/Cargo.toml'),/name\s*=\s*"micuadernodigital"\s*\nversion\s*=\s*"0\.4\.11"/);
+assert.match(read('src-tauri/Cargo.lock'),/name = "micuadernodigital"\nversion = "0\.4\.11"/);
+const html=read('dist/index.html'),rust=read('src-tauri/src/lib.rs');
+for(const anchor of ['id="kanto-card"','id="ak-clase"','id="ak-ev"','id="ake-abiertas675"','function kantoGrupo(','function kantoEvidencias668(','function kantoPerfil668('])assert.equal(html.split(anchor).length,2,anchor);
+assert.ok(html.includes('answer.capitulo||1'));assert.ok(html.includes("const VERSION='0.4.11'"));
+assert.ok(!html.includes('0.4.4-hotfix.1'));assert.ok(!html.includes('Historial de asistencia'));assert.ok(!html.includes('Laboratorio de emparejamiento'));
+assert.match(rust,/async fn kanto_nivel\(/);assert.match(rust,/\s+kanto_nivel,\s*workplans_students,/);assert.match(rust,/\.redirect\(reqwest::redirect::Policy::none\(\)\)/);
+assert.match(rust,/https:\/\/recursosdocentes\.info\/private\/kanto_nivel\.php/);
+for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);
+console.log('OK: version, updater, original app identity, frontend syntax, Kanto features and scope');
