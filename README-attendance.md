@@ -19,4 +19,4 @@ open -a Safari dist/index.html
 ```
 Las siguientes actualizaciones en esa copia se reciben con `git pull --ff-only`.
 
-La versión candidata está alineada en package.json, package-lock.json, Cargo.toml, Cargo.lock y tauri.conf.json. Una vez comprobadas las pruebas y la interfaz, se puede fusionar a main y publicar mediante el flujo firmado habitual de MiCuadernoDigital (no se modifica el identificador de producción ni el esquema SQLite en esta rama).
+La versión candidata está alineada en package.json, package-lock.json, Cargo.toml, Cargo.lock tauri.conf.json y las etiquetas internas de la interfaz. Una vez comprobadas las pruebas y la interfaz, se puede fusionar a main y publicar mediante el flujo firmado habitual de MiCuadernoDigital (no se modifica el identificador de producción ni el esquema SQLite en esta rama).

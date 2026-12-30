@@ -12,14 +12,11 @@ const {chromium}=require('playwright');
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
-  await page.locator('#attendance-list').waitFor({state:'attached'});
-  await page.evaluate(()=>{
-    data.attendance={};
-    openSection('asistencia');
-    attendanceEditDate='';
-    setAttendanceTab('today');
-    renderAttendance();
-  });
+  // Initial demo state is internal to the app; navigate only via public UI.
+  await page.locator('#attendance-list [data-att-student]').first().waitFor({state:'attached'});
+  await page.locator('nav button[data-section="asistencia"]').click();
+  const studentCount=await page.locator('#attendance-list [data-att-status="F"]').count();
+  assert.ok(studentCount>0);
   assert.equal(await page.locator('#attendance-today-panel').isVisible(),true);
   assert.ok(await page.locator('#attendance-list .attendance-status').count()>0);
   await page.locator('#attendance-list [data-att-status="F"]').first().click();
@@ -44,7 +41,7 @@ const {chromium}=require('playwright');
   assert.equal(await page.locator('#attendance-list [data-att-status="F"][aria-pressed="true"]').count(),1);
   await page.locator('#attendance-tab-history').click();
   await page.locator('#attendance-history-status').selectOption('');
-  assert.equal(await page.locator('#attendance-history-results tbody tr').count(),await page.evaluate(()=>data.students.length));
+  assert.equal(await page.locator('#attendance-history-results tbody tr').count(),studentCount);
   assert.deepEqual(errors,[], 'No unhandled browser errors');
   console.log('OK: local UI navigation, actual absence, filters, CSV, historic day, bulk confirmation');
  } finally {await browser.close();}
