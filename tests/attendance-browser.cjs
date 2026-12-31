@@ -1,13 +1,17 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
+const http=require('node:http');
 const {chromium}=require('playwright');
 (async()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../dist/index.html'));
+ const server=http.createServer((req,res)=>{if(req.url!=='/'){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(html);});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  try {
   const page=await browser.newPage({viewport:{width:1440,height:940},acceptDownloads:true});
-  await page.route(/^https?:\/\//,r=>r.abort());
+  await page.route(/^https?:\/\//,r=>r.request().url().startsWith(url)?r.continue():r.abort());
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   // Entirely synthetic state. Seed only once so reload tests persistence.
   await page.addInitScript(()=>{
@@ -21,7 +25,6 @@ const {chromium}=require('playwright');
    for(let i=8;i<61;i++)attendance[date(i)]={a:'P'};
    localStorage.setItem(key,JSON.stringify({students,selectedStudentId:'a',intelligenceStudentId:'a',attendance,settings:{sidebarPinned:true},instrumentEvidence:[]}));
   });
-  const url=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
   await page.goto(url);
   await page.locator('#attendance-list [data-att-student]').first().waitFor({state:'attached'});
   await page.waitForFunction(()=>document.body.classList.contains('sidebar-pinned'));
@@ -67,12 +70,15 @@ const {chromium}=require('playwright');
   assert.deepEqual(stored.attendance[historic],{a:'F',b:'R',c:'P'});
   assert.deepEqual(stored.attendance[today],{a:'F'});
   await page.reload();await page.locator('#attendance-list [data-att-student]').first().waitFor({state:'attached'});
+  const reloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('micuadernodigital_v34_data')));
+  assert.deepEqual(reloaded.attendance[historic],{a:'F',b:'R',c:'P'},'Saved historic marks must survive reload');
   await page.waitForFunction(()=>document.body.classList.contains('sidebar-pinned'));
   await page.locator('nav button[data-section="asistencia"]').click();
   await page.locator('#attendance-tab-history').click();
   await page.locator('#attendance-history-from').fill(historic);await page.locator('#attendance-history-to').fill(historic);
+  await page.waitForFunction(()=>document.querySelectorAll('#attendance-history-results tbody tr').length===3);
   assert.equal(await page.locator('#attendance-history-results tbody tr').count(),3);
   assert.deepEqual(errors,[], 'No unhandled browser errors');
   console.log('OK: real UI, history pagination, date/student/status filters, CSV, historic day, cancelled and confirmed bulk actions, reload persistence');
- } finally {await browser.close();}
+ } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exit(1)});
