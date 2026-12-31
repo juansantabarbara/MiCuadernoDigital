@@ -698,6 +698,24 @@
     .attendance-row button.active-present{background:#dcfce7;color:#166534;border-color:#86efac}
     .attendance-row button.active-absent{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
     .attendance-row button.active-late{background:#fef9c3;color:#854d0e;border-color:#fde047}
+    .attendance-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+    .attendance-tabs button[aria-selected="true"]{background:#0f172a;color:#fff;border-color:#0f172a}
+    .attendance-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+    .attendance-toolbar label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:145px}
+    .attendance-toolbar .secondary,.attendance-toolbar .ghost{white-space:nowrap;align-self:end}
+    .attendance-status{font-size:12px;color:var(--muted);font-weight:500;display:block;margin-top:3px}
+    .attendance-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:12px 0}
+    .attendance-kpi{padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface,#fff)}
+    .attendance-kpi strong{display:block;font-size:23px}
+    .attendance-kpi span{font-size:12px;color:var(--muted)}
+    .attendance-history-table{width:100%;border-collapse:collapse;min-width:440px}
+    .attendance-history-table th,.attendance-history-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+    .attendance-history-table th{color:var(--muted);font-weight:700;font-size:12px}
+    .attendance-history-table td:first-child{white-space:nowrap}
+    .attendance-history-table .ghost{padding:5px 8px;font-size:12px}
+    .attendance-history-scroll{overflow:auto}
+    .attendance-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+
     .toast{position:fixed;right:22px;bottom:22px;z-index:1000;background:#0f172a;color:white;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none;max-width:340px}
     .toast.show{opacity:1;transform:translateY(0)}
     .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:999;padding:20px}
@@ -2325,7 +2343,7 @@
 
     <div class="brand">
       <h1>MiCuadernoDigital</h1>
-      <p>v0.4.11 · Diario + Evaluación + Calendario + Actuaciones</p>
+      <p>v0.4.12 · Diario + Evaluación + Calendario + Actuaciones</p>
     </div>
 
     <div class="mode-switch">
@@ -3460,11 +3478,21 @@
 
 
     <section id="asistencia" class="section">
-      <div class="card no-print" style="margin-bottom:18px">
-        <h3>Pasar asistencia hoy</h3>
-        <p id="attendance-date"></p>
-        <div id="attendance-list"></div>
+      <div class="attendance-tabs no-print" role="tablist" aria-label="Asistencia">
+        <button type="button" class="secondary" role="tab" id="attendance-tab-today" aria-selected="true" aria-controls="attendance-today-panel">Pasar lista</button>
+        <button type="button" class="secondary" role="tab" id="attendance-tab-history" aria-selected="false" aria-controls="attendance-history-panel">Historial de asistencia</button>
       </div>
+      <div id="attendance-today-panel" role="tabpanel" aria-labelledby="attendance-tab-today">
+        <div class="card no-print" style="margin-bottom:18px">
+          <h3 id="attendance-title">Pasar asistencia hoy</h3>
+          <div class="attendance-toolbar">
+            <label>Fecha<input id="attendance-edit-date" type="date"></label>
+            <button type="button" class="ghost" id="attendance-today">Hoy</button>
+            <button type="button" class="secondary" id="attendance-confirm-present">Confirmar presentes pendientes</button>
+          </div>
+          <p id="attendance-date"></p>
+          <div id="attendance-list"></div>
+        </div>
       <div class="grid cols-2">
         <div class="card">
           <h3>Calendario escolar Asturias · 2026/27</h3>
@@ -3479,10 +3507,37 @@
         </div>
         <div class="card">
           <h3>Estadísticas de asistencia</h3>
-          <div class="metric"><div><strong>96%</strong><br><span>asistencia del alumno seleccionado</span></div></div>
-          <div class="metric"><div><strong>2</strong><br><span>faltas justificadas</span></div></div>
-          <div class="metric"><div><strong>1</strong><br><span>retraso</span></div></div>
-          <p>Depende del calendario escolar configurable: Asturias por defecto, festivos, vacaciones y días no lectivos de centro.</p>
+          <div class="metric"><div><strong>—</strong><br><span>asistencia del alumno seleccionado</span></div></div>
+          <div class="metric"><div><strong>0</strong><br><span>faltas registradas</span></div></div>
+          <div class="metric"><div><strong>0</strong><br><span>retrasos</span></div></div>
+          <p>Calculadas sobre las marcas guardadas del alumno seleccionado; un día sin registro no cuenta como presente ni como falta.</p>
+        </div>
+      </div>
+
+      </div>
+      <div class="card hidden" id="attendance-history-panel" role="tabpanel" aria-labelledby="attendance-tab-history">
+        <h3>Historial de asistencia</h3>
+        <div class="attendance-toolbar no-print">
+          <label>Alumno/a<select id="attendance-history-student"><option value="">Todo el alumnado</option></select></label>
+          <label>Desde<input id="attendance-history-from" type="date"></label>
+          <label>Hasta<input id="attendance-history-to" type="date"></label>
+          <label>Estado<select id="attendance-history-status">
+            <option value="">Todos los registros</option><option value="incident">Solo faltas y retrasos</option>
+            <option value="P">Presentes</option><option value="F">Faltas</option><option value="R">Retrasos</option>
+          </select></label>
+        </div>
+        <div class="attendance-toolbar no-print">
+          <button type="button" class="ghost" id="attendance-history-month">Este mes</button>
+          <button type="button" class="ghost" id="attendance-history-all">Todo el historial</button>
+          <button type="button" class="secondary" id="attendance-history-export">Exportar CSV</button>
+        </div>
+        <div id="attendance-history-summary" class="attendance-kpis" aria-live="polite"></div>
+        <p class="small">Solo se muestran marcas guardadas. Los días sin registro no se contabilizan como presentes ni como faltas.</p>
+        <div id="attendance-history-results" class="attendance-history-scroll"></div>
+        <div class="attendance-pagination no-print">
+          <button type="button" class="ghost" id="attendance-history-prev">← Anterior</button>
+          <span id="attendance-history-page" class="small"></span>
+          <button type="button" class="ghost" id="attendance-history-next">Siguiente →</button>
         </div>
       </div>
     </section>
@@ -3841,7 +3896,7 @@
       <div class="card update-card no-print" style="margin-top:18px" id="update-card">
         <div class="update-head">
           <div><h3 style="margin-bottom:6px">Actualizaciones</h3><p style="margin:0">MiCuadernoDigital puede comprobar e instalar nuevas versiones firmadas sin volver a compilar a mano.</p></div>
-          <span class="update-state" id="update-state">Versión <span id="update-current">0.4.11</span></span>
+          <span class="update-state" id="update-state">Versión <span id="update-current">0.4.12</span></span>
         </div>
         <div class="actions" style="justify-content:flex-start;margin-top:12px">
           <button class="secondary" id="update-check">Buscar actualizaciones</button>
@@ -3889,7 +3944,7 @@
 
 <script>
 (async () => {
-  const VERSION='0.4.11';
+  const VERSION='0.4.12';
   const STORAGE_KEY='micuadernodigital_v34_data';
   const nativeInvoke=window.__TAURI__?.core?.invoke || null;
   const nativeMode=!!nativeInvoke;
@@ -7879,16 +7934,151 @@
 
   function addObservation(){const text=document.querySelector('#diario-text').value.trim();if(!text)return toast('Escribe una observación antes de guardar.');data.observations.push({id:uid('obs'),date:today(),studentId:document.querySelector('#diario-alumno').value||'',category:document.querySelector('#diario-categoria').value,text});document.querySelector('#diario-text').value='';save('Observación guardada');}
 
-  function renderAttendance(){
-    const date=today();document.querySelector('#attendance-date').textContent=new Intl.DateTimeFormat('es-ES',{dateStyle:'full'}).format(new Date());
-    data.attendance[date]=data.attendance[date]||{};
-    const box=document.querySelector('#attendance-list');
-    box.innerHTML=data.students.map(st=>{const v=data.attendance[date][st.id]||'P';return `<div class="attendance-row"><strong>${esc(st.name)}</strong><button class="${v==='P'?'active-present':''}" data-att="${esc(st.id)}|P">Presente</button><button class="${v==='F'?'active-absent':''}" data-att="${esc(st.id)}|F">Falta</button><button class="${v==='R'?'active-late':''}" data-att="${esc(st.id)}|R">Retraso</button></div>`}).join('');
-    box.querySelectorAll('[data-att]').forEach(b=>b.onclick=()=>{const [sid,v]=b.dataset.att.split('|');data.attendance[date][sid]=v;recalcAttendance(sid);save('Asistencia actualizada')});
-    const st=student(); const metrics=document.querySelectorAll('#asistencia .grid.cols-2 .card:nth-child(2) .metric strong');
-    if(st&&metrics.length){metrics[0].textContent=(st.attendance??100)+'%';const records=Object.values(data.attendance).map(r=>r[st.id]).filter(Boolean);metrics[1].textContent=records.filter(v=>v==='F').length;metrics[2].textContent=records.filter(v=>v==='R').length;}
+
+  // Las marcas P/F/R son las únicas evidencias explícitas de asistencia.
+  let attendanceTab='today',attendanceEditDate='',attendanceHistoryPage=0;
+  const attendanceHistoryFilters={student:'',from:'',to:'',status:''};
+  const ATTENDANCE_STATUS=Object.freeze({P:'Presente',F:'Falta',R:'Retraso'});
+  const ATTENDANCE_PAGE_SIZE=50;
+  function attendanceValidStatus(v){return v==='P'||v==='F'||v==='R';}
+  function attendanceValidDate(v){
+    if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+    const d=new Date(v+'T00:00:00Z');
+    return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
   }
-  function recalcAttendance(sid){const st=data.students.find(s=>s.id===sid);if(!st)return;const vals=Object.values(data.attendance).map(r=>r[sid]).filter(Boolean);if(!vals.length)return;const present=vals.filter(v=>v!=='F').length;st.attendance=Math.round(present/vals.length*100);}
+  function attendanceRecords(root,filters={}){
+    const names=new Map((root.students||[]).map(st=>[String(st.id),String(st.name||'Alumno/a')]));
+    const out=[];
+    const dates=root.attendance&&typeof root.attendance==='object'&&!Array.isArray(root.attendance)?root.attendance:{};
+    for(const [date,rec] of Object.entries(dates)){
+      if(!attendanceValidDate(date)||!rec||typeof rec!=='object'||Array.isArray(rec))continue;
+      if(filters.from&&date<filters.from||filters.to&&date>filters.to)continue;
+      for(const [sid,value] of Object.entries(rec)){
+        if(!attendanceValidStatus(value)||!names.has(sid))continue;
+        if(filters.student&&sid!==filters.student)continue;
+        if(filters.status==='incident'&&value==='P'||filters.status&&filters.status!=='incident'&&value!==filters.status)continue;
+        out.push({date,sid,name:names.get(sid),value});
+      }
+    }
+    return out.sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name,'es')||a.sid.localeCompare(b.sid));
+  }
+  function attendanceSummary(rows){
+    let present=0,absent=0,late=0;
+    for(const r of rows){if(r.value==='P')present++;else if(r.value==='F')absent++;else if(r.value==='R')late++;}
+    return {days:new Set(rows.map(r=>r.date)).size,total:rows.length,present,absent,late};
+  }
+  function attendancePending(root,date){
+    const rec=root.attendance?.[date]||{};
+    return (root.students||[]).filter(s=>!attendanceValidStatus(rec[s.id]));
+  }
+  function attendanceConfirmPending(root,date){
+    if(!attendanceValidDate(date))return [];
+    const pending=attendancePending(root,date);
+    if(!pending.length)return [];
+    root.attendance=root.attendance||{};
+    if(!root.attendance[date]||typeof root.attendance[date]!=='object'||Array.isArray(root.attendance[date]))root.attendance[date]={};
+    for(const s of pending)root.attendance[date][s.id]='P';
+    return pending.map(s=>s.id);
+  }
+  function attendanceCsv(rows){
+    const cell=value=>{
+      let str=String(value??'');
+      if(/^\s*[=+\-@\t\r\n]/.test(str))str="'"+str;
+      return '"'+str.replace(/"/g,'""')+'"';
+    };
+    return '\uFEFF'+[['Fecha','Alumno/a','Estado'],...rows.map(r=>[r.date,r.name,ATTENDANCE_STATUS[r.value]])].map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n';
+  }
+  function attendancePrettyDate(date){
+    return new Intl.DateTimeFormat('es-ES',{dateStyle:'medium'}).format(new Date(date+'T12:00:00'));
+  }
+  function setAttendanceTab(tab){
+    attendanceTab=tab==='history'?'history':'today';
+    document.querySelector('#attendance-today-panel').classList.toggle('hidden',attendanceTab!=='today');
+    document.querySelector('#attendance-history-panel').classList.toggle('hidden',attendanceTab!=='history');
+    document.querySelector('#attendance-tab-today').setAttribute('aria-selected',String(attendanceTab==='today'));
+    document.querySelector('#attendance-tab-history').setAttribute('aria-selected',String(attendanceTab==='history'));
+    if(attendanceTab==='history')renderAttendanceHistory();
+  }
+  function renderAttendanceHistory(){
+    const studentPicker=document.querySelector('#attendance-history-student');
+    if(!studentPicker)return;
+    const students=[...(data.students||[])].sort((a,b)=>String(a.name).localeCompare(String(b.name),'es'));
+    if(attendanceHistoryFilters.student&&!students.some(st=>String(st.id)===attendanceHistoryFilters.student))attendanceHistoryFilters.student='';
+    studentPicker.innerHTML='<option value="">Todo el alumnado</option>'+students.map(st=>`<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('');
+    studentPicker.value=attendanceHistoryFilters.student;
+    const inputs=[['student','student'],['from','from'],['to','to'],['status','status']];
+    for(const [key,id] of inputs){
+      const el=document.querySelector('#attendance-history-'+id);el.value=attendanceHistoryFilters[key];
+      el.onchange=()=>{attendanceHistoryFilters[key]=el.value;attendanceHistoryPage=0;renderAttendanceHistory();};
+    }
+    document.querySelector('#attendance-history-month').onclick=()=>{
+      attendanceHistoryFilters.from=today().slice(0,7)+'-01';attendanceHistoryFilters.to=today();attendanceHistoryPage=0;renderAttendanceHistory();
+    };
+    document.querySelector('#attendance-history-all').onclick=()=>{
+      attendanceHistoryFilters.from='';attendanceHistoryFilters.to='';attendanceHistoryPage=0;renderAttendanceHistory();
+    };
+    const invalid=attendanceHistoryFilters.from&&attendanceHistoryFilters.to&&attendanceHistoryFilters.from>attendanceHistoryFilters.to;
+    const rows=invalid?[]:attendanceRecords(data,attendanceHistoryFilters),summary=attendanceSummary(rows);
+    document.querySelector('#attendance-history-summary').innerHTML=[['Días con marcas',summary.days],['Registros',summary.total],['Presentes',summary.present],['Faltas',summary.absent],['Retrasos',summary.late]].map(([label,n])=>`<div class="attendance-kpi"><strong>${n}</strong><span>${label}</span></div>`).join('');
+    const pages=Math.max(1,Math.ceil(rows.length/ATTENDANCE_PAGE_SIZE));
+    attendanceHistoryPage=Math.max(0,Math.min(attendanceHistoryPage,pages-1));
+    const offset=attendanceHistoryPage*ATTENDANCE_PAGE_SIZE;
+    const visible=rows.slice(offset,offset+ATTENDANCE_PAGE_SIZE);
+    const box=document.querySelector('#attendance-history-results');
+    box.innerHTML=invalid?'<div class="empty">La fecha inicial debe ser anterior o igual a la fecha final.</div>':!rows.length?'<div class="empty">No hay registros con estos filtros.</div>':`<table class="attendance-history-table"><thead><tr><th>Fecha</th><th>Alumno/a</th><th>Estado</th><th></th></tr></thead><tbody>${visible.map(r=>`<tr><td>${esc(attendancePrettyDate(r.date))}</td><td>${esc(r.name)}</td><td><span class="pill ${r.value==='F'?'red':r.value==='R'?'yellow':'green'}">${ATTENDANCE_STATUS[r.value]}</span></td><td><button type="button" class="ghost" data-attendance-edit="${esc(r.date)}">Ver día</button></td></tr>`).join('')}</tbody></table>`;
+    box.querySelectorAll('[data-attendance-edit]').forEach(btn=>btn.onclick=()=>{attendanceEditDate=btn.dataset.attendanceEdit;setAttendanceTab('today');renderAttendance();});
+    const prev=document.querySelector('#attendance-history-prev'),next=document.querySelector('#attendance-history-next');
+    prev.disabled=attendanceHistoryPage===0;next.disabled=attendanceHistoryPage>=pages-1;
+    prev.onclick=()=>{attendanceHistoryPage=Math.max(0,attendanceHistoryPage-1);renderAttendanceHistory();};
+    next.onclick=()=>{attendanceHistoryPage=Math.min(pages-1,attendanceHistoryPage+1);renderAttendanceHistory();};
+    document.querySelector('#attendance-history-page').textContent=rows.length?`${offset+1}–${Math.min(offset+ATTENDANCE_PAGE_SIZE,rows.length)} de ${rows.length} · Página ${attendanceHistoryPage+1}/${pages}`:'0 registros';
+    const exp=document.querySelector('#attendance-history-export');exp.disabled=!rows.length;
+    exp.onclick=()=>{
+      if(!rows.length)return;
+      const blob=new Blob([attendanceCsv(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='asistencia_'+(attendanceHistoryFilters.from||'inicio')+'_'+(attendanceHistoryFilters.to||today())+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Historial exportado');
+    };
+  }
+  function renderAttendance(){
+    const date=attendanceValidDate(attendanceEditDate)?attendanceEditDate:today();
+    const datePicker=document.querySelector('#attendance-edit-date');
+    datePicker.max=today();datePicker.value=date;
+    datePicker.onchange=()=>{if(attendanceValidDate(datePicker.value)&&datePicker.value<=today())attendanceEditDate=datePicker.value;renderAttendance();};
+    document.querySelector('#attendance-today').onclick=()=>{attendanceEditDate='';renderAttendance();};
+    document.querySelector('#attendance-tab-today').onclick=()=>setAttendanceTab('today');
+    document.querySelector('#attendance-tab-history').onclick=()=>setAttendanceTab('history');
+    document.querySelector('#attendance-title').textContent=date===today()?'Pasar asistencia hoy':'Asistencia de otro día';
+    const rec=data.attendance?.[date]||{};
+    const pending=attendancePending(data,date);
+    document.querySelector('#attendance-date').textContent=attendancePrettyDate(date)+' · '+((data.students||[]).length-pending.length)+'/'+(data.students||[]).length+' registros · '+pending.length+' pendientes';
+    const confirmPresent=document.querySelector('#attendance-confirm-present');
+    confirmPresent.disabled=!pending.length;
+    confirmPresent.onclick=()=>{
+      if(!pending.length)return;
+      if(!confirm(`¿Registrar como presentes a los ${pending.length} alumnos/as pendientes del ${attendancePrettyDate(date)}? Las faltas y retrasos guardados se conservan.`))return;
+      attendanceConfirmPending(data,date).forEach(recalcAttendance);
+      save('Asistencia de pendientes guardada');
+    };
+    const box=document.querySelector('#attendance-list');
+    box.innerHTML=(data.students||[]).map(st=>{const v=attendanceValidStatus(rec[st.id])?rec[st.id]:'';
+      return `<div class="attendance-row"><div><strong>${esc(st.name)}</strong>${v?'':'<span class="attendance-status">Sin registrar</span>'}</div>${['P','F','R'].map(value=>`<button type="button" class="${v===value?({P:'active-present',F:'active-absent',R:'active-late'})[value]:''}" aria-pressed="${v===value}" data-att-student="${esc(st.id)}" data-att-status="${value}">${ATTENDANCE_STATUS[value]}</button>`).join('')}</div>`;
+    }).join('');
+    box.querySelectorAll('[data-att-student]').forEach(b=>b.onclick=()=>{
+      const sid=b.dataset.attStudent,v=b.dataset.attStatus;
+      if(!attendanceValidStatus(v)||!(data.students||[]).some(st=>String(st.id)===sid))return;
+      data.attendance=data.attendance||{};data.attendance[date]=data.attendance[date]||{};
+      data.attendance[date][sid]=v;recalcAttendance(sid);save('Asistencia actualizada');
+    });
+    const st=student(),metrics=document.querySelectorAll('#asistencia #attendance-today-panel .grid.cols-2 .card:nth-child(2) .metric strong');
+    if(metrics.length>=3){
+      const rows=st?attendanceRecords(data,{student:String(st.id)}):[];
+      const sums=attendanceSummary(rows);
+      metrics[0].textContent=sums.total?Math.round((sums.present+sums.late)/sums.total*100)+'%':'—';
+      metrics[1].textContent=sums.absent;metrics[2].textContent=sums.late;
+    }
+    setAttendanceTab(attendanceTab);
+  }
+  function recalcAttendance(sid){const st=data.students.find(s=>String(s.id)===String(sid));if(!st)return;const vals=Object.values(data.attendance||{}).map(r=>r?.[sid]).filter(attendanceValidStatus);if(!vals.length)return;const present=vals.filter(v=>v!=='F').length;st.attendance=Math.round(present/vals.length*100);}
 
   function selectedUnit(){return data.units.find(u=>u.id===data.selectedUnitId)||null}
   function allScheduledSessions(){
@@ -13503,7 +13693,7 @@ const units=todaysUnits(),tt=todaysTimetable(),rec=data.attendance[today()]||{},
     const state=document.querySelector('#update-state'),msg=document.querySelector('#update-message'),notes=document.querySelector('#update-notes'),btn=document.querySelector('#update-install');
     if(!nativeMode){state.className='update-state warn';msg.textContent='Las actualizaciones automáticas solo están disponibles en la aplicación de escritorio.';return}
     state.className='update-state';msg.textContent='Buscando actualizaciones…';notes.textContent='';btn.classList.add('hidden');
-    try{const r=await nativeInvoke('check_for_update');pendingUpdateVersion=r.version||'';if(r.available){state.className='update-state warn';state.textContent=`Nueva versión ${r.version}`;msg.textContent='Hay una actualización firmada disponible.';notes.textContent=r.notes||'';btn.classList.remove('hidden')}else{state.className='update-state ok';state.textContent=`Versión ${r.current_version||'0.4.11'}`;msg.textContent='MiCuadernoDigital está actualizado.'}}
+    try{const r=await nativeInvoke('check_for_update');pendingUpdateVersion=r.version||'';if(r.available){state.className='update-state warn';state.textContent=`Nueva versión ${r.version}`;msg.textContent='Hay una actualización firmada disponible.';notes.textContent=r.notes||'';btn.classList.remove('hidden')}else{state.className='update-state ok';state.textContent=`Versión ${r.current_version||'0.4.12'}`;msg.textContent='MiCuadernoDigital está actualizado.'}}
     catch(err){state.className='update-state error';state.textContent='No se pudo comprobar';msg.textContent=String(err)}
   }
   async function installAppUpdate(){
