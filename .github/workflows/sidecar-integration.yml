@@ -1,22 +1,110 @@
-name: Sidecar · storage integration lab
+name: Sidecar · isolated Cuaderno LAB
 on:
   push:
     branches: ['sidecar/cuaderno-integration-lab']
     paths:
-      - 'src-tauri/src/sidecar/state_sync.rs'
-      - 'src-tauri/src/lib.rs'
+      - 'src-tauri/src/sidecar/**'
       - 'tests/sidecar-storage-harness/**'
+      - 'prototypes/sidecar-integration/**'
       - '.github/workflows/sidecar-integration.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  storage:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test transactional storage on exact Cuaderno schema with fictional fixtures
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate coordinator with exact 0.4.12 SQL
         working-directory: tests/sidecar-storage-harness
-        run: cargo test --all-targets
+        run: |
+          cargo test --all-targets
+          cargo build --bin lab_ui_backend
+      - name: Generate the isolated UI
+        run: python3 prototypes/sidecar-integration/prepare_lab.py .
+      - name: Test real UI against the Rust SQLite backend
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sidecar-browser" --no-save playwright@1.58.2
+          "$RUNNER_TEMP/sidecar-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/sidecar-browser/node_modules" node prototypes/sidecar-integration/test_lab_browser.cjs tests/sidecar-storage-harness/target/debug/lab_ui_backend dist/index.html
+  mac:
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-apple-darwin
+            name: Intel
+          - target: aarch64-apple-darwin
+            name: AppleSilicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: sidecar-lab-${{ matrix.target }}
+      - run: npm ci
+      - name: Generate isolated app (never production)
+        run: python3 prototypes/sidecar-integration/prepare_lab.py .
+      - name: Build only laboratory DMG
+        env:
+          GOOGLE_CLIENT_ID: sidecar-lab-disabled
+          GOOGLE_CLIENT_SECRET: sidecar-lab-disabled
+        run: npm run build -- --target ${{ matrix.target }} --bundles dmg
+      - name: Confirm independent bundle identity and stage
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
+          app=$(find "$bundle/macos" -maxdepth 1 -name '*.app' -print -quit)
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")" = es.micuadernodigital.sidecar.integrationlab
+          dmg=$(find "$bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
+          test -s "$dmg"
+          mkdir -p lab-release
+          cp "$dmg" "lab-release/Sidecar-LAB-${{ matrix.name }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sidecar-LAB-${{ matrix.name }}
+          path: lab-release/*.dmg
+          if-no-files-found: error
+  prerelease:
+    needs: [verify, mac]
+    if: github.ref == 'refs/heads/sidecar/cuaderno-integration-lab'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Sidecar-LAB-*
+          merge-multiple: true
+          path: lab-release
+      - name: Publish only lab prerelease, never latest/updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s lab-release/Sidecar-LAB-Intel.dmg
+          test -s lab-release/Sidecar-LAB-AppleSilicon.dmg
+          tag=sidecar-integration-lab-1
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Lab prerelease already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title 'Sidecar LAB 1 · Solo datos ficticios' --notes-file prototypes/sidecar-integration/README.md lab-release/Sidecar-LAB-Intel.dmg lab-release/Sidecar-LAB-AppleSilicon.dmg
+          gh release view "$tag" --json assets --jq '.assets[].name'
+          gh release edit "$tag" --draft=false --prerelease --latest=false

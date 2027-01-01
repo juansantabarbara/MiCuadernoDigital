@@ -1,0 +1,264 @@
+{
+  "selectedStudentId": "demo-01",
+  "intelligenceStudentId": "demo-01",
+  "students": [
+    {
+      "id": "demo-01",
+      "name": "Alumno/a de prueba 01",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    },
+    {
+      "id": "demo-02",
+      "name": "Alumno/a de prueba 02",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    },
+    {
+      "id": "demo-03",
+      "name": "Alumno/a de prueba 03",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    },
+    {
+      "id": "demo-04",
+      "name": "Alumno/a de prueba 04",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    },
+    {
+      "id": "demo-05",
+      "name": "Alumno/a de prueba 05",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    },
+    {
+      "id": "demo-06",
+      "name": "Alumno/a de prueba 06",
+      "status": "Ficticio",
+      "attendance": null,
+      "feedbacks": 0,
+      "coverage": 0,
+      "strengths": [],
+      "difficulties": [],
+      "next": ""
+    }
+  ],
+  "evidenceColumns": [],
+  "evidence": {
+    "demo-01": {},
+    "demo-02": {},
+    "demo-03": {},
+    "demo-04": {},
+    "demo-05": {},
+    "demo-06": {}
+  },
+  "observations": [],
+  "attendance": {},
+  "classroomLayout": {
+    "desks": [],
+    "placements": {}
+  },
+  "cooperativeTeams": [],
+  "cooperativeTeamEvaluations": [],
+  "cooperativeRecords": [],
+  "cooperativeMoments": [],
+  "selectedUnitId": "",
+  "units": [],
+  "agenda": [],
+  "meetings": [],
+  "actuaciones": [],
+  "aportaciones": [],
+  "instruments": [],
+  "instrumentApplications": [],
+  "instrumentEvidence": [],
+  "meetingPeople": [],
+  "customDays": [],
+  "countdownEvents": [],
+  "issues": [],
+  "dailyNotes": {},
+  "settings": {
+    "mode": "diario",
+    "calendarMonth": "2026-09",
+    "notebookView": "matrix",
+    "notebookSearch": "",
+    "notebookCompetency": "all",
+    "notebookEvidence": "all",
+    "notebookStudentId": "",
+    "timetable": [
+      {
+        "time": "09:00 - 09:45",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "09:45 - 10:30",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "10:30 - 11:15",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "11:45 - 12:30",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "12:30 - 13:15",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "13:15 - 14:00",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      }
+    ],
+    "teacherTimetable": [
+      {
+        "time": "09:00 - 09:45",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "09:45 - 10:30",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "10:30 - 11:15",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "11:15 - 11:45",
+        "days": [
+          "Recreo",
+          "Recreo",
+          "Recreo",
+          "Recreo",
+          "Recreo"
+        ]
+      },
+      {
+        "time": "11:45 - 12:30",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "12:30 - 13:15",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      },
+      {
+        "time": "13:15 - 14:00",
+        "days": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      }
+    ],
+    "googleCalendar": {
+      "autoSync": false,
+      "defaultDuration": 30,
+      "clientId": "",
+      "colors": {
+        "Recordatorio": "8",
+        "Reunión": "9",
+        "Familias": "3",
+        "Tarea": "5",
+        "Centro": "10",
+        "Personal": "7"
+      }
+    }
+  },
+  "sidecarLab": "fictional-v1",
+  "teachingGroups": [],
+  "externalStudents": []
+}
