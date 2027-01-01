@@ -77,6 +77,7 @@ struct DemoStudent: Codable, Equatable, Identifiable {
 struct AttendanceSnapshot: Codable, Equatable {
     let day: String
     let students: [DemoStudent]
+    let source: String?
     var isValid: Bool {
         DemoDate.parse(day) != nil && students.count == demoIDs.count
         && Set(students.map { $0.id }) == demoIDs
@@ -639,7 +640,7 @@ struct ContentView: View {
     private var attendanceSection:some View {
         VStack(alignment:.leading,spacing:14) {
             Label("Asistencia ficticia",systemImage:"list.clipboard").font(.title2.bold())
-            Text("Solo alumnado de prueba · " + (probe.book.selected?.name ?? "Mac"))
+            Text((probe.demoSnapshot?.source == "cuaderno-lab" ? "Cuaderno LAB · " : "Solo alumnado de prueba · ") + (probe.book.selected?.name ?? "Mac"))
                 .font(.subheadline).foregroundColor(.secondary)
             DatePicker("Fecha",selection:Binding(get:{probe.demoDay},set:{probe.setDemoDay($0)}),
                        displayedComponents:.date)
@@ -657,93 +658,123 @@ struct ContentView: View {
                 }
                 ForEach(snap.students) { student in attendanceRow(student) }
             } else if !probe.demoSupported {
-                Text("Para probar, inicia secure_listener.py --attendance-demo en el Mac seleccionado.")
+                Text("Abre el Cuaderno LAB y el enlace del Mac, o inicia el laboratorio de asistencia.")
                     .foregroundColor(.secondary).font(.subheadline)
             }
             if !probe.demoMessage.isEmpty { Text(probe.demoMessage).font(.footnote).foregroundColor(.secondary) }
         }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:16))
     }
-    var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(alignment:.leading,spacing:22){
-                    VStack(alignment:.leading,spacing:8){
-                        Label("Laboratorio de emparejamiento",systemImage:"lock.shield")
-                            .font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
-                        Text("Tus Macs, de confianza").font(.largeTitle.bold())
-                        Text("Conexión cifrada y asistencia de laboratorio. Sin datos reales del alumnado.").foregroundColor(.secondary)
-                    }
-                    VStack(alignment:.leading,spacing:10){
-                        Label(probe.status,systemImage:probe.connected ? "checkmark.shield.fill":"wifi")
-                            .font(.headline).foregroundColor(probe.connected ? .green:.primary)
-                        if let selected=probe.book.selected, !probe.isPairing {
-                            Text(selected.name + " · " + String(selected.id.prefix(8))).foregroundColor(.secondary)
-                            Text("Respuestas TLS correctas: \(probe.count)").font(.subheadline)
-                        }
-                        if probe.storageFailure {
-                            Button("Reintentar lectura del llavero"){probe.reloadBook()}.buttonStyle(.bordered)
-                        }
-                    }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
-                        .background(Color.secondary.opacity(0.10),in:RoundedRectangle(cornerRadius:16))
-                    if !probe.book.profiles.isEmpty {
-                        Text("Macs autorizados").font(.title2.bold())
-                        ForEach(probe.book.profiles) { profile in
-                            VStack(alignment:.leading,spacing:10) {
-                                HStack {
-                                    Button { probe.choose(profile.id) } label: {
-                                        HStack {
-                                            Image(systemName: "desktopcomputer")
-                                            VStack(alignment:.leading) {
-                                                Text(profile.name).font(.headline)
-                                                Text(String(profile.id.prefix(8)) + (profile.pending != nil ? " · marca pendiente" : "")).font(.caption).foregroundColor(.secondary)
-                                            }
-                                            Spacer()
-                                            if probe.book.selectedID == profile.id && !probe.isPairing {
-                                                Image(systemName: probe.connected ? "checkmark.circle.fill":"checkmark.circle")
-                                                    .foregroundColor(probe.connected ? .green:.accentColor)
-                                                    .accessibilityLabel("Seleccionado")
-                                            }
-                                        }.contentShape(Rectangle())
-                                    }.buttonStyle(.plain)
-                                    Menu {
-                                        Button("Renombrar"){renameTarget=profile;renameText=profile.name;renameConfirm=true}
-                                        Button("Olvidar Mac",role:.destructive){forgetTarget=profile;forgetConfirm=true}
-                                    } label: { Image(systemName:"ellipsis.circle").font(.title2).accessibilityLabel("Opciones de " + profile.name) }
+    private enum Section: String, CaseIterable { case home, attendance, macs }
+    @State private var section:Section = .home
+    private var connectionCard:some View {
+        VStack(alignment:.leading,spacing:10){
+            Label(probe.status,systemImage:probe.connected ? "checkmark.shield.fill":"wifi")
+                .font(.headline).foregroundColor(probe.connected ? .green:.primary)
+            if let selected=probe.book.selected, !probe.isPairing {
+                Text(selected.name + " · " + String(selected.id.prefix(8))).foregroundColor(.secondary)
+                Text("Respuestas TLS correctas: \(probe.count)").font(.subheadline)
+            }
+            if probe.storageFailure {
+                Button("Reintentar lectura del llavero"){probe.reloadBook()}.buttonStyle(.bordered)
+            }
+        }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.secondary.opacity(0.10),in:RoundedRectangle(cornerRadius:16))
+    }
+    private var homePage:some View {
+        VStack(alignment:.leading,spacing:20){
+            Text("MiCuaderno Sidecar").font(.largeTitle.bold())
+            connectionCard
+            Button { section = .attendance } label: {
+                Label("Pasar lista",systemImage:"list.clipboard").font(.headline)
+                    .frame(maxWidth:.infinity,alignment:.leading).padding(10)
+            }.buttonStyle(.borderedProminent)
+            Button { section = .macs } label: {
+                Label("Gestionar Macs",systemImage:"desktopcomputer").font(.headline)
+                    .frame(maxWidth:.infinity,alignment:.leading).padding(10)
+            }.buttonStyle(.bordered)
+            Text("Laboratorio · sin datos reales del alumnado").font(.footnote).foregroundColor(.secondary)
+        }
+    }
+    private var macsPage:some View {
+        VStack(alignment:.leading,spacing:20){
+            Text("Tus Macs, de confianza").font(.largeTitle.bold())
+            connectionCard
+        if !probe.book.profiles.isEmpty {
+            Text("Macs autorizados").font(.title2.bold())
+            ForEach(probe.book.profiles) { profile in
+                VStack(alignment:.leading,spacing:10) {
+                    HStack {
+                        Button { probe.choose(profile.id) } label: {
+                            HStack {
+                                Image(systemName: "desktopcomputer")
+                                VStack(alignment:.leading) {
+                                    Text(profile.name).font(.headline)
+                                    Text(String(profile.id.prefix(8)) + (profile.pending != nil ? " · marca pendiente" : "")).font(.caption).foregroundColor(.secondary)
                                 }
-                            }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
-                                .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
-                                .disabled(probe.storageFailure)
-                        }
+                                Spacer()
+                                if probe.book.selectedID == profile.id && !probe.isPairing {
+                                    Image(systemName: probe.connected ? "checkmark.circle.fill":"checkmark.circle")
+                                        .foregroundColor(probe.connected ? .green:.accentColor)
+                                        .accessibilityLabel("Seleccionado")
+                                }
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Menu {
+                            Button("Renombrar"){renameTarget=profile;renameText=profile.name;renameConfirm=true}
+                            Button("Olvidar Mac",role:.destructive){forgetTarget=profile;forgetConfirm=true}
+                        } label: { Image(systemName:"ellipsis.circle").font(.title2).accessibilityLabel("Opciones de " + profile.name) }
                     }
-                    if probe.book.selected != nil && !probe.isPairing {
-                        attendanceSection
-                            .confirmationDialog("¿Descartar la marca pendiente?",isPresented:$discardConfirm){
-                                Button("Descartar pendiente",role:.destructive){probe.discardPending()}
-                            } message:{Text("Es posible que el Mac ya haya guardado la marca aunque no se recibiera confirmación. Se volverá a consultar su estado; no se deshace ningún cambio en el Mac.")}
-                    }
-                    VStack(alignment:.leading,spacing:10) {
-                        Text("Añadir un Mac").font(.title2.bold())
-                        if probe.isPairing {
-                            Button("Cancelar emparejamiento"){probe.cancelPairing()}.buttonStyle(.bordered)
-                        } else {
-                            TextField("Nombre (p. ej., MacBook del cole)",text:$alias).textFieldStyle(.roundedBorder)
-                            Button { scan=true } label:{Label("Escanear invitación",systemImage:"qrcode.viewfinder")}
-                                .buttonStyle(.borderedProminent)
-                            TextField("O pega el código MCD2…",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
-                            Button("Autorizar con el código"){probe.enterInvitation(code,name:alias);code="";alias=""}
-                                .buttonStyle(.bordered).disabled(code.isEmpty)
-                            if !cameraError.isEmpty { Text(cameraError).font(.footnote).foregroundColor(.secondary) }
-                        }
-                    }.disabled(probe.storageFailure)
-                    Text("Macs cercanos").font(.title2.bold())
-                    Text(probe.browserStatus).foregroundColor(.secondary)
-                    ForEach(probe.devices){mac in Label(mac.name,systemImage:"desktopcomputer").padding(.vertical,4)}
-                    if probe.devices.isEmpty { Text("Arranca secure_listener.py en el Mac con ambos en la misma red Wi-Fi.").foregroundColor(.secondary) }
-                    Text("El Mac autoriza solo una invitación física de un uso. Puedes revocar dispositivos desde el laboratorio del Mac.").font(.footnote).foregroundColor(.secondary)
-                }.padding(24).frame(maxWidth:720).frame(maxWidth:.infinity)
-            }.navigationTitle("MiCuaderno Sidecar").navigationBarTitleDisplayMode(.inline)
-        }.navigationViewStyle(.stack)
+                }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+                    .disabled(probe.storageFailure)
+            }
+        }
+        VStack(alignment:.leading,spacing:10) {
+            Text("Añadir un Mac").font(.title2.bold())
+            if probe.isPairing {
+                Button("Cancelar emparejamiento"){probe.cancelPairing()}.buttonStyle(.bordered)
+            } else {
+                TextField("Nombre (p. ej., MacBook del cole)",text:$alias).textFieldStyle(.roundedBorder)
+                Button { scan=true } label:{Label("Escanear invitación",systemImage:"qrcode.viewfinder")}
+                    .buttonStyle(.borderedProminent)
+                TextField("O pega el código MCD2…",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                Button("Autorizar con el código"){probe.enterInvitation(code,name:alias);code="";alias=""}
+                    .buttonStyle(.bordered).disabled(code.isEmpty)
+                if !cameraError.isEmpty { Text(cameraError).font(.footnote).foregroundColor(.secondary) }
+            }
+        }.disabled(probe.storageFailure)
+        Text("Macs cercanos").font(.title2.bold())
+        Text(probe.browserStatus).foregroundColor(.secondary)
+        ForEach(probe.devices){mac in Label(mac.name,systemImage:"desktopcomputer").padding(.vertical,4)}
+        if probe.devices.isEmpty { Text("Arranca secure_listener.py en el Mac con ambos en la misma red Wi-Fi.").foregroundColor(.secondary) }
+        Text("El Mac autoriza solo una invitación física de un uso. Puedes revocar dispositivos desde el laboratorio del Mac.").font(.footnote).foregroundColor(.secondary)
+        }
+    }
+    private var attendancePage:some View {
+        VStack(alignment:.leading,spacing:16){
+            Text("Asistencia").font(.largeTitle.bold())
+            if probe.book.selected != nil && !probe.isPairing {
+                connectionCard
+                attendanceSection
+                    .confirmationDialog("¿Descartar la marca pendiente?",isPresented:$discardConfirm){
+                        Button("Descartar pendiente",role:.destructive){probe.discardPending()}
+                    } message:{Text("Es posible que el Mac ya haya guardado la marca aunque no se recibiera confirmación. Se volverá a consultar su estado; no se deshace ningún cambio en el Mac.")}
+            } else {
+                Text("Selecciona un Mac autorizado para pasar lista.").foregroundColor(.secondary)
+                Button("Elegir Mac"){section = .macs}.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+    private func page<Content:View>(@ViewBuilder _ content:()->Content)->some View {
+        ScrollView { content().padding(24).frame(maxWidth:720).frame(maxWidth:.infinity) }
+    }
+    var body: some View {
+        TabView(selection:$section){
+            page { homePage }.tabItem{Label("Inicio",systemImage:"house")}.tag(Section.home)
+            page { attendancePage }.tabItem{Label("Asistencia",systemImage:"list.clipboard")}.tag(Section.attendance)
+            page { macsPage }.tabItem{Label("Macs",systemImage:"desktopcomputer")}.tag(Section.macs)
+        }
         .onAppear{probe.start()}
         .onChange(of:scenePhase){phase in if phase == .active {probe.start()} else if phase == .background {probe.pause()} }
         .onDisappear{probe.pause()}

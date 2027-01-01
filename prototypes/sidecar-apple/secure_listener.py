@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from attendance_demo import AttendanceStore, start_dashboard, valid_day
+from cuaderno_bridge import CuadernoLabBridge
 
 MAX_FRAME=8192
 SERVICE_TYPE="_micuaderno._tcp"
@@ -105,7 +106,8 @@ class AuthStore:
                 response={"ok":True,"message":"PONG"}
                 if self.attendance is not None and "day" in req:
                     if not valid_day(req["day"]): return {"ok":False,"error":"bad_request"}
-                    response["attendance"]=self.attendance.snapshot(req["day"])
+                    snapshot=self.attendance.snapshot(req["day"])
+                    if snapshot is not None: response["attendance"]=snapshot
                 return response
             return {"ok":False,"error":"bad_request"}
 
@@ -168,7 +170,9 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--pair",action="store_true",help="Abrir una invitación de emparejamiento de un solo uso")
     parser.add_argument("--revoke-all",action="store_true",help="Quitar todos los dispositivos autorizados")
-    parser.add_argument("--attendance-demo",action="store_true",help="Activar asistencia ficticia y panel local de solo lectura")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--attendance-demo",action="store_true",help="Activar asistencia ficticia y panel local de solo lectura")
+    mode.add_argument("--cuaderno-lab",action="store_true",help="Conectar solamente con la aplicación aislada MiCuadernoDigital Sidecar LAB")
     args=parser.parse_args()
     if args.pair and args.revoke_all: parser.error("Acciones incompatibles")
     os.umask(0o077)
@@ -184,7 +188,7 @@ def main():
             print("Dispositivos revocados. Inicia --pair para autorizar uno nuevo.")
             return
         tls,fingerprint=identity(ROOT)
-        attendance=AttendanceStore(ROOT/"attendance-fictional.sqlite3") if args.attendance_demo else None
+        attendance=CuadernoLabBridge() if args.cuaderno_lab else (AttendanceStore(ROOT/"attendance-fictional.sqlite3") if args.attendance_demo else None)
         auth=AuthStore(store,args.pair,attendance)
         name="MiCuadernoDigital Seguro "+fingerprint[:8]
         with Server(("0.0.0.0",0),tls,auth) as server:
@@ -198,7 +202,9 @@ def main():
                 print("[LISTO]",name,"· TLS · puerto",port,flush=True)
                 if auth.invite: show_invite(fingerprint,auth.invite)
                 else: print("Solo se aceptan iPads autorizados anteriormente.",flush=True)
-                if attendance is not None:
+                if args.cuaderno_lab:
+                    print("[CUADERNO LAB] Abre MiCuadernoDigital Sidecar LAB en este Mac; no se usa el cuaderno normal.",flush=True)
+                elif attendance is not None:
                     dashboard,_=start_dashboard(attendance)
                     print(f"[PANEL FICTICIO] Abre http://127.0.0.1:{dashboard.server_port} en el navegador de este Mac.",flush=True)
                 server.serve_forever(poll_interval=0.25)

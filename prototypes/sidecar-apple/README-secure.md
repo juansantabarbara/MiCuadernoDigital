@@ -126,3 +126,15 @@ de operaciones, conflictos, separación de fechas y Macs, lectura del panel loca
 y el modelo Swift de cola por Mac. No hay acceso a alumnado real ni integración
 con SQLite de MiCuadernoDigital todavía. El ensayo físico del nuevo código y
 la red del colegio siguen pendientes.
+
+### Navegación y Cuaderno LAB integrado
+
+Inicio, Asistencia y Macs son pestañas independientes del iPad: la sesión y el emparejamiento se conservan al navegar. La pestaña Macs reúne equipos de confianza, equipos cercanos y gestión de emparejamiento.
+
+Para la aplicación **MiCuadernoDigital Sidecar LAB** (identificador separado, seis alumnos ficticios), ábrela en el Mac y ejecuta:
+
+```sh
+python3 secure_listener.py --cuaderno-lab
+```
+
+No combinar con `--attendance-demo`. Se reutilizan las identidades y autorizaciones de este laboratorio; si se cierra el Cuaderno LAB no se inventan respuestas ni se accede al cuaderno normal. El puente local usa un descriptor privado y la propia aplicación valida y guarda los cambios. La base ficticia del modo anterior queda intacta. No introducir datos reales.

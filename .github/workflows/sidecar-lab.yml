@@ -1,7 +1,7 @@
 name: Sidecar · laboratory checks
 on:
   push:
-    branches: ['sidecar/ventura-lab', 'sidecar/multi-mac-candidate', 'sidecar/attendance-demo-candidate']
+    branches: ['sidecar/ventura-lab', 'sidecar/multi-mac-candidate', 'sidecar/attendance-demo-candidate', 'sidecar/menus-integration-candidate']
     paths:
       - 'prototypes/sidecar-apple/**'
       - '.github/workflows/sidecar-lab.yml'
@@ -27,6 +27,7 @@ jobs:
           python3 test_tls.py
           python3 test_multimac.py
           python3 test_attendance.py
+          python3 test_cuaderno_bridge.py
       - name: Execute the exact Swift profile model migration and switching tests
         working-directory: prototypes/sidecar-apple
         run: |
