@@ -19,6 +19,7 @@ import subprocess
 import threading
 import time
 import uuid
+from attendance_demo import AttendanceStore, start_dashboard, valid_day
 
 MAX_FRAME=8192
 SERVICE_TYPE="_micuaderno._tcp"
@@ -66,8 +67,9 @@ def atomic_json(path,value):
         with contextlib.suppress(FileNotFoundError): temp.unlink()
 
 class AuthStore:
-    def __init__(self,path,allow_pair=False):
+    def __init__(self,path,allow_pair=False,attendance=None):
         self.path=path
+        self.attendance=attendance
         self.lock=threading.Lock()
         self.devices=json.loads(path.read_text()) if path.exists() else {}
         if not isinstance(self.devices,dict): raise ValueError("Registro de dispositivos no válido")
@@ -91,13 +93,20 @@ class AuthStore:
                 self.invite=None
                 print("[EMPAREJADO] iPad autorizado; la invitación ha caducado",flush=True)
                 return {"ok":True,"token":token}
-            if kind=="ping":
+            if kind in ("ping","attendance_set"):
                 token=req.get("token")
                 record=self.devices.get(sid,{})
                 saved=record.get("token_hash","") if isinstance(record,dict) else ""
                 if not is_hex(token,64) or not is_hex(saved,64) or not hmac.compare_digest(digest(token.encode()),saved):
                     return {"ok":False,"error":"unauthorized"}
-                return {"ok":True,"message":"PONG"}
+                if kind=="attendance_set":
+                    if self.attendance is None: return {"ok":False,"error":"demo_disabled"}
+                    return self.attendance.change(sid,req)
+                response={"ok":True,"message":"PONG"}
+                if self.attendance is not None and "day" in req:
+                    if not valid_day(req["day"]): return {"ok":False,"error":"bad_request"}
+                    response["attendance"]=self.attendance.snapshot(req["day"])
+                return response
             return {"ok":False,"error":"bad_request"}
 
 def identity(root):
@@ -126,6 +135,8 @@ class Handler(socketserver.BaseRequestHandler):
                 send_frame(tls,resp)
                 if req.get("type")=="ping" and resp.get("ok"):
                     print("[PING TLS OK]",time.strftime("%H:%M:%S"),flush=True)
+                if req.get("type")=="attendance_set" and resp.get("ok"):
+                    print("[ASISTENCIA FICTICIA GUARDADA]",req["day"],req["student"],req["state"],"(reintento)" if resp.get("replayed") else "",flush=True)
         except (OSError,ValueError,EOFError,ssl.SSLError):
             pass
 
@@ -157,6 +168,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--pair",action="store_true",help="Abrir una invitación de emparejamiento de un solo uso")
     parser.add_argument("--revoke-all",action="store_true",help="Quitar todos los dispositivos autorizados")
+    parser.add_argument("--attendance-demo",action="store_true",help="Activar asistencia ficticia y panel local de solo lectura")
     args=parser.parse_args()
     if args.pair and args.revoke_all: parser.error("Acciones incompatibles")
     os.umask(0o077)
@@ -172,21 +184,27 @@ def main():
             print("Dispositivos revocados. Inicia --pair para autorizar uno nuevo.")
             return
         tls,fingerprint=identity(ROOT)
-        auth=AuthStore(store,args.pair)
+        attendance=AttendanceStore(ROOT/"attendance-fictional.sqlite3") if args.attendance_demo else None
+        auth=AuthStore(store,args.pair,attendance)
         name="MiCuadernoDigital Seguro "+fingerprint[:8]
         with Server(("0.0.0.0",0),tls,auth) as server:
             port=server.server_address[1]
             # IPv4 same-LAN lab. Apple's DNS-SD resolves the local address.
             advertisement=subprocess.Popen(["/usr/bin/dns-sd","-R",name,SERVICE_TYPE,"local.",str(port),"protocol=2"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            dashboard=None
             try:
                 time.sleep(0.3)
                 if advertisement.poll() is not None: raise RuntimeError("No se pudo anunciar Bonjour")
                 print("[LISTO]",name,"· TLS · puerto",port,flush=True)
                 if auth.invite: show_invite(fingerprint,auth.invite)
                 else: print("Solo se aceptan iPads autorizados anteriormente.",flush=True)
+                if attendance is not None:
+                    dashboard,_=start_dashboard(attendance)
+                    print(f"[PANEL FICTICIO] Abre http://127.0.0.1:{dashboard.server_port} en el navegador de este Mac.",flush=True)
                 server.serve_forever(poll_interval=0.25)
             except KeyboardInterrupt: print("\n[DETENIDO]")
             finally:
+                if dashboard is not None: dashboard.shutdown(); dashboard.server_close()
                 advertisement.terminate()
                 with contextlib.suppress(subprocess.TimeoutExpired): advertisement.wait(timeout=3)
                 if advertisement.poll() is None: advertisement.kill()

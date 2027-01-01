@@ -35,9 +35,59 @@ struct PairCredential: Codable, Equatable {
             && UUID(uuidString: device) != nil
     }
 }
+// Fictional-only attendance protocol. No real student names or identifiers.
+enum DemoDate {
+    private static func formatter() -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        f.isLenient = false
+        return f
+    }
+    static func text(_ date: Date) -> String { formatter().string(from: date) }
+    static func parse(_ raw: String) -> Date? {
+        guard raw.count == 10, let date = formatter().date(from: raw), text(date) == raw,
+              let year = Int(raw.prefix(4)), (2000...2100).contains(year) else { return nil }
+        return date
+    }
+}
+let demoIDs = Set((1...6).map { String(format:"demo-%02d", $0) })
+let demoStates = Set(["U","P","F","R"])
+
+struct AttendanceChange: Codable, Equatable {
+    let day: String
+    let student: String
+    let state: String
+    let expected: Int
+    let operation: String
+    var isValid: Bool {
+        DemoDate.parse(day) != nil && demoIDs.contains(student) && demoStates.contains(state)
+        && (0...999999999).contains(expected)
+        && UUID(uuidString: operation)?.uuidString.lowercased() == operation
+    }
+}
+struct DemoStudent: Codable, Equatable, Identifiable {
+    let id: String
+    let name: String
+    let state: String
+    let revision: Int
+}
+struct AttendanceSnapshot: Codable, Equatable {
+    let day: String
+    let students: [DemoStudent]
+    var isValid: Bool {
+        DemoDate.parse(day) != nil && students.count == demoIDs.count
+        && Set(students.map { $0.id }) == demoIDs
+        && students.allSatisfy { demoStates.contains($0.state) && (0...999999999).contains($0.revision)
+            && !$0.name.isEmpty && $0.name.count <= 80 }
+    }
+}
 struct MacProfile: Codable, Identifiable, Equatable {
     var name: String
     let credential: PairCredential
+    var pending: AttendanceChange? = nil
     var id: String { credential.fingerprint }
 }
 struct ProfileBook: Codable, Equatable {
@@ -59,7 +109,7 @@ struct ProfileBook: Codable, Equatable {
         }
         let book = try decoder.decode(ProfileBook.self, from: data)
         guard book.version == 3,
-              book.profiles.allSatisfy({ $0.credential.isValid && !$0.name.isEmpty && $0.name.count <= 60 }),
+              book.profiles.allSatisfy({ $0.credential.isValid && !$0.name.isEmpty && $0.name.count <= 60 && ($0.pending == nil || $0.pending?.isValid == true) }),
               Set(book.profiles.map { $0.id }).count == book.profiles.count,
               book.selectedID == nil || book.selected != nil else { throw StoreError.invalidData }
         return book
@@ -71,6 +121,7 @@ struct ProfileBook: Codable, Equatable {
     mutating func authorize(_ credential: PairCredential, name: String) throws {
         guard credential.isValid else { throw StoreError.invalidData }
         let i = profiles.firstIndex { $0.id == credential.fingerprint }
+        guard i.map({profiles[$0].pending == nil}) ?? true else { throw StoreError.invalidData }
         let alias = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? (i.map { profiles[$0].name } ?? "") : name
         let p = MacProfile(name: cleanName(alias, fingerprint: credential.fingerprint), credential: credential)
@@ -85,6 +136,18 @@ struct ProfileBook: Codable, Equatable {
     @discardableResult mutating func rename(_ id: String, name: String) -> Bool {
         guard let i = profiles.firstIndex(where: { $0.id == id }) else { return false }
         profiles[i].name = cleanName(name, fingerprint: id)
+        return true
+    }
+    @discardableResult mutating func queue(_ id: String, change: AttendanceChange) -> Bool {
+        guard selectedID == id, change.isValid, let i = profiles.firstIndex(where: { $0.id == id }),
+              profiles[i].pending == nil else { return false }
+        profiles[i].pending = change
+        return true
+    }
+    @discardableResult mutating func complete(_ id: String, operation: String) -> Bool {
+        guard let i = profiles.firstIndex(where: { $0.id == id }),
+              profiles[i].pending?.operation == operation else { return false }
+        profiles[i].pending = nil
         return true
     }
     @discardableResult mutating func remove(_ id: String) -> Bool {
@@ -142,6 +205,9 @@ struct ServerResponse: Decodable {
     let token: String?
     let message: String?
     let error: String?
+    let attendance: AttendanceSnapshot?
+    let operation: String?
+    let replayed: Bool?
 }
 
 final class SecureSidecar: ObservableObject {
@@ -154,6 +220,15 @@ final class SecureSidecar: ObservableObject {
     @Published private(set) var browserStatus = "Preparando…"
     @Published private(set) var status = "Sin emparejar"
     @Published private(set) var count = 0
+    @Published private(set) var demoDay = Date()
+    @Published private(set) var demoSnapshot: AttendanceSnapshot?
+    @Published private(set) var demoSupported = false
+    @Published private(set) var demoMessage = ""
+    var selectedChange: AttendanceChange? { book.selected?.pending }
+    var canMark: Bool {
+        connected && demoSupported && !storageFailure && !isPairing && selectedChange == nil
+        && demoSnapshot?.day == DemoDate.text(demoDay)
+    }
 
     private var browser: NWBrowser?
     private var heartbeat: Timer?
@@ -164,6 +239,34 @@ final class SecureSidecar: ObservableObject {
     private var blocked = false
     private var pendingName = ""
 
+    private func resetDemo() {
+        demoSnapshot = nil; demoSupported = false; demoMessage = ""
+        if let change = selectedChange, let date = DemoDate.parse(change.day) { demoDay = date }
+    }
+    func setDemoDay(_ date: Date) {
+        guard selectedChange == nil, !isPairing, DemoDate.parse(DemoDate.text(date)) != nil else { return }
+        demoDay = date; demoSnapshot = nil; demoMessage = ""
+        stopConnection(); tick()
+    }
+    func mark(_ student: DemoStudent, state: String) {
+        guard canMark, let selected = book.selected, let snap = demoSnapshot,
+              snap.students.contains(student), demoStates.contains(state), student.state != state else { return }
+        let change = AttendanceChange(day:snap.day, student:student.id, state:state,
+                                      expected:student.revision,operation:UUID().uuidString.lowercased())
+        var updated = book
+        guard updated.queue(selected.id,change:change), persist(updated) else { return }
+        demoMessage = "Marca pendiente de confirmación del Mac"
+        stopConnection(); tick()
+    }
+    func discardPending() {
+        guard let selected=book.selected, let change=selected.pending else { return }
+        stopConnection()
+        var updated=book
+        guard updated.complete(selected.id,operation:change.operation), persist(updated) else { return }
+        connected=false; blocked=false; demoSnapshot=nil; demoSupported=false
+        demoMessage="Pendiente descartado en este iPad; consultando el estado guardado"
+        tick()
+    }
     init() { reloadBook() }
 
     func reloadBook() {
@@ -171,6 +274,7 @@ final class SecureSidecar: ObservableObject {
         connected = false; count = 0
         do {
             book = try CredentialStore.load()
+            resetDemo()
             storageFailure = false
             status = credential != nil ? "Mac recordado · esperando conexión" :
                 (book.profiles.isEmpty ? "Sin emparejar" : "Elige un Mac autorizado")
@@ -188,7 +292,7 @@ final class SecureSidecar: ObservableObject {
             return true
         } catch {
             stopConnection(); pending = nil; isPairing = false
-            connected = false; storageFailure = true
+            connected = false; demoSupported = false; storageFailure = true
             status = "No se pudo guardar en el llavero · reintenta la lectura"
             return false
         }
@@ -224,7 +328,7 @@ final class SecureSidecar: ObservableObject {
     func pause() {
         heartbeat?.invalidate(); heartbeat = nil
         let old = browser; browser = nil; old?.cancel()
-        stopConnection(); devices = []; connected = false
+        stopConnection(); devices = []; connected = false; demoSupported = false
         if storageFailure { return }
         if isPairing { status = "Invitación pendiente · reanudaré al volver" }
         else if credential != nil { status = "Mac recordado · reanudaré al volver" }
@@ -232,6 +336,10 @@ final class SecureSidecar: ObservableObject {
     func enterInvitation(_ raw: String, name: String = "") {
         guard !storageFailure else { return }
         guard let invitation = PairInvitation(raw) else { status = "Código de invitación no válido"; return }
+        guard !book.profiles.contains(where: { $0.id == invitation.fingerprint && $0.pending != nil }) else {
+            status = "Hay una marca pendiente en ese Mac. Selecciónalo y resuélvela antes de volver a emparejar."
+            return
+        }
         stopConnection()
         pending = invitation
         pendingName = name
@@ -240,12 +348,14 @@ final class SecureSidecar: ObservableObject {
         blocked = false
         connected = false
         count = 0
+        resetDemo()
         status = "Invitación leída · buscando el nuevo Mac"
         tick()
     }
     func cancelPairing() {
         stopConnection(); pending = nil; isPairing = false; blocked = false
         connected = false; count = 0
+        resetDemo()
         status = credential != nil ? "Mac recordado · esperando conexión" : "Elige o añade un Mac"
         tick()
     }
@@ -256,6 +366,7 @@ final class SecureSidecar: ObservableObject {
         stopConnection(); pending = nil; isPairing = false; blocked = false
         connected = false; count = 0
         guard persist(updated) else { return }
+        resetDemo()
         status = "Conectando a " + (book.selected?.name ?? "Mac")
         tick()
     }
@@ -275,6 +386,7 @@ final class SecureSidecar: ObservableObject {
         }
         guard persist(updated) else { return }
         if wasSelected {
+            resetDemo()
             status = book.profiles.isEmpty ? "Sin emparejar" : "Elige un Mac autorizado"
         }
     }
@@ -287,22 +399,34 @@ final class SecureSidecar: ObservableObject {
         let pin: String
         let payload: [String: String]
         let pairing: Bool
+        let sentChange: AttendanceChange?
+        let requestedDay: String?
         if let p = pending {
             pin = p.fingerprint
             payload = ["type": "pair", "device": pairingDevice, "invite": p.invite]
-            pairing = true
+            pairing = true; sentChange=nil; requestedDay=nil
         } else if let c = credential {
             pin = c.fingerprint
-            payload = ["type": "ping", "device": c.device, "token": c.token]
             pairing = false
+            if demoSupported, let change=selectedChange {
+                sentChange=change; requestedDay=change.day
+                payload=["type":"attendance_set","device":c.device,"token":c.token,
+                         "day":change.day,"student":change.student,"state":change.state,
+                         "expected":String(change.expected),"operation":change.operation]
+            } else {
+                sentChange=nil
+                let day=selectedChange?.day ?? DemoDate.text(demoDay)
+                requestedDay=day
+                payload=["type":"ping","device":c.device,"token":c.token,"day":day]
+            }
         } else { return }
         guard let mac = devices.first(where: { $0.name.hasPrefix(servicePrefix + String(pin.prefix(8))) }) else {
-            connected = false; status = "Mac no disponible · reintentaré automáticamente"; return
+            connected = false; demoSupported = false; status = "Mac no disponible · reintentaré automáticamente"; return
         }
-        probe(mac, fingerprint: pin, payload: payload, pairing: pairing)
+        probe(mac, fingerprint: pin, payload: payload, pairing: pairing, sentChange:sentChange, requestedDay:requestedDay)
     }
 
-    private func probe(_ mac: NearbyMac, fingerprint: String, payload: [String: String], pairing: Bool) {
+    private func probe(_ mac: NearbyMac, fingerprint: String, payload: [String: String], pairing: Bool, sentChange:AttendanceChange?, requestedDay:String?) {
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
         // The entire 256-bit fingerprint arrives out of band in the physical invitation.
@@ -332,7 +456,7 @@ final class SecureSidecar: ObservableObject {
                 connection.send(content: frame, completion: .contentProcessed { [weak self, weak connection] error in
                     guard let self = self, let connection = connection, self.generation == id else { return }
                     if let error = error { self.failure(id, "Envío: \(error)"); return }
-                    self.receiveReply(connection, id: id, pairing: pairing, fingerprint: fingerprint)
+                    self.receiveReply(connection, id: id, pairing: pairing, fingerprint: fingerprint, sentChange:sentChange, requestedDay:requestedDay)
                 })
             case .failed(let error): self.failure(id, "TLS: \(error)")
             case .waiting(let error): if !self.connected { self.status = "Esperando red: \(error)" }
@@ -343,7 +467,7 @@ final class SecureSidecar: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now()+8) { [weak self] in self?.failure(id, "Sin respuesta") }
     }
 
-    private func receiveReply(_ connection: NWConnection, id: UUID, pairing: Bool, fingerprint: String) {
+    private func receiveReply(_ connection: NWConnection, id: UUID, pairing: Bool, fingerprint: String, sentChange:AttendanceChange?, requestedDay:String?) {
         connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self, weak connection] data, _, _, error in
             guard let self = self, let connection = connection, self.generation == id else { return }
             guard error == nil, let data = data, data.count == 4 else { self.failure(id,"Cabecera incorrecta"); return }
@@ -354,8 +478,13 @@ final class SecureSidecar: ObservableObject {
                 guard error == nil, let data = data, data.count == size,
                       let reply = try? JSONDecoder().decode(ServerResponse.self, from: data) else { self.failure(id,"Respuesta incorrecta"); return }
                 self.stopConnection()
+                if let change=sentChange {
+                    self.handleAttendanceReply(reply, change:change, fingerprint:fingerprint)
+                    return
+                }
                 guard reply.ok else {
                     self.connected = false
+                    self.demoSupported = false
                     self.blocked = true
                     if pairing { self.pending = nil; self.isPairing = false; self.status = "Invitación rechazada o caducada. Genera otra o selecciona un Mac recordado." }
                     else { self.status = "Mac no autorizado. Añade una nueva invitación o elige otro Mac." }
@@ -372,17 +501,48 @@ final class SecureSidecar: ObservableObject {
                     catch { self.pending=nil; self.isPairing=false; self.blocked=true; self.status="Credencial no válida"; return }
                     self.pending=nil; self.isPairing=false
                     guard self.persist(updated) else { return }
+                    self.resetDemo()
                     self.status="Mac autorizado y guardado en el llavero"
                     self.tick()
                 } else if reply.message == "PONG" {
                     self.count += 1; self.connected = true; self.status = "Conexión segura verificada"
-                } else { self.connected = false; self.status = "Respuesta de prueba no válida" }
+                    if let snap=reply.attendance, snap.isValid, snap.day == requestedDay {
+                        self.demoSupported=true
+                        self.demoSnapshot=snap
+                        if self.selectedChange != nil { self.tick() }
+                    } else {
+                        self.demoSupported=false; self.demoSnapshot=nil
+                    }
+                } else { self.connected = false; self.demoSupported=false; self.status = "Respuesta de prueba no válida" }
             }
         }
     }
+    private func handleAttendanceReply(_ reply:ServerResponse, change:AttendanceChange, fingerprint:String) {
+        guard let selected=book.selected, selected.id == fingerprint, selected.pending == change else { return }
+        if reply.error == "demo_disabled" {
+            demoSupported=false; demoSnapshot=nil
+            demoMessage="El Mac debe arrancarse con --attendance-demo. La marca sigue pendiente."
+            return
+        }
+        let conflict = !reply.ok && reply.error == "conflict"
+        let saved = reply.ok && reply.message == "ATTENDANCE_SAVED"
+        guard (saved || conflict), reply.operation == change.operation,
+              let snap=reply.attendance, snap.isValid, snap.day == change.day else {
+            connected=false; demoSupported=false; blocked=true
+            status = reply.error == "unauthorized" ? "Mac no autorizado" : "No se pudo confirmar la marca"
+            demoMessage="La marca se mantiene pendiente. Selecciona de nuevo el Mac para reintentar o descártala explícitamente."
+            return
+        }
+        var updated=book
+        guard updated.complete(fingerprint,operation:change.operation),persist(updated) else { return }
+        demoSnapshot=snap; demoSupported=true; connected=true
+        status="Conexión segura verificada"
+        demoMessage=conflict ? "Otra sesión cambió esa marca. No se ha sobrescrito; revisa el estado y vuelve a marcar si procede."
+            : (reply.replayed == true ? "Marca confirmada tras reconectar" : "Marca guardada y confirmada por el Mac")
+    }
     private func failure(_ id: UUID, _ message: String) {
         guard generation == id else { return }
-        stopConnection(); connected=false; status=message+" · reintentando"
+        stopConnection(); connected=false; demoSupported=false; status=message+" · reintentando"
     }
 }
 
@@ -445,6 +605,65 @@ struct ContentView: View {
     @State private var renameTarget: MacProfile?
     @State private var renameText=""
     @State private var renameConfirm=false
+    @State private var discardConfirm=false
+    private func stateLabel(_ state:String)->String {
+        switch state { case "P": return "Presente"; case "F": return "Falta"; case "R": return "Retraso"; default: return "Sin registrar" }
+    }
+    private func stateColor(_ state:String)->Color {
+        switch state { case "P": return .green; case "F": return .red; case "R": return .orange; default: return .secondary }
+    }
+    private func attendanceRow(_ student:DemoStudent)->some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text(student.name).font(.headline)
+                Spacer()
+                Text(stateLabel(student.state)).font(.caption.weight(.semibold))
+                    .foregroundColor(stateColor(student.state))
+            }
+            HStack(spacing:8) {
+                ForEach(["P","F","R","U"],id:\.self) { state in
+                    Button { probe.mark(student,state:state) } label: {
+                        Text(state == "U" ? "Quitar" : stateLabel(state))
+                            .font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity)
+                            .padding(.vertical,8)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(student.state == state ? stateColor(state) : .secondary)
+                    .disabled(!probe.canMark || student.state == state)
+                    .accessibilityLabel(stateLabel(state) + " · " + student.name)
+                }
+            }
+        }.padding(12)
+            .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+    }
+    private var attendanceSection:some View {
+        VStack(alignment:.leading,spacing:14) {
+            Label("Asistencia ficticia",systemImage:"list.clipboard").font(.title2.bold())
+            Text("Solo alumnado de prueba · " + (probe.book.selected?.name ?? "Mac"))
+                .font(.subheadline).foregroundColor(.secondary)
+            DatePicker("Fecha",selection:Binding(get:{probe.demoDay},set:{probe.setDemoDay($0)}),
+                       displayedComponents:.date)
+                .disabled(probe.selectedChange != nil || probe.storageFailure)
+            if let change=probe.selectedChange {
+                Label("Pendiente de confirmación · " + change.student + " · " + stateLabel(change.state),
+                      systemImage:"clock").foregroundColor(.orange).font(.subheadline)
+                Button("Descartar pendiente",role:.destructive){discardConfirm=true}
+                    .buttonStyle(.bordered).disabled(probe.storageFailure)
+            }
+            if let snap=probe.demoSnapshot {
+                if !probe.connected || !probe.demoSupported {
+                    Text("Vista anterior · sin conexión. No se pueden enviar nuevas marcas.")
+                        .font(.footnote).foregroundColor(.orange)
+                }
+                ForEach(snap.students) { student in attendanceRow(student) }
+            } else if !probe.demoSupported {
+                Text("Para probar, inicia secure_listener.py --attendance-demo en el Mac seleccionado.")
+                    .foregroundColor(.secondary).font(.subheadline)
+            }
+            if !probe.demoMessage.isEmpty { Text(probe.demoMessage).font(.footnote).foregroundColor(.secondary) }
+        }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:16))
+    }
     var body: some View {
         NavigationView {
             ScrollView {
@@ -453,7 +672,7 @@ struct ContentView: View {
                         Label("Laboratorio de emparejamiento",systemImage:"lock.shield")
                             .font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
                         Text("Tus Macs, de confianza").font(.largeTitle.bold())
-                        Text("Prueba de conexión cifrada y autorización persistente. Sin datos de alumnado.").foregroundColor(.secondary)
+                        Text("Conexión cifrada y asistencia de laboratorio. Sin datos reales del alumnado.").foregroundColor(.secondary)
                     }
                     VStack(alignment:.leading,spacing:10){
                         Label(probe.status,systemImage:probe.connected ? "checkmark.shield.fill":"wifi")
@@ -477,7 +696,7 @@ struct ContentView: View {
                                             Image(systemName: "desktopcomputer")
                                             VStack(alignment:.leading) {
                                                 Text(profile.name).font(.headline)
-                                                Text(String(profile.id.prefix(8))).font(.caption).foregroundColor(.secondary)
+                                                Text(String(profile.id.prefix(8)) + (profile.pending != nil ? " · marca pendiente" : "")).font(.caption).foregroundColor(.secondary)
                                             }
                                             Spacer()
                                             if probe.book.selectedID == profile.id && !probe.isPairing {
@@ -496,6 +715,12 @@ struct ContentView: View {
                                 .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
                                 .disabled(probe.storageFailure)
                         }
+                    }
+                    if probe.book.selected != nil && !probe.isPairing {
+                        attendanceSection
+                            .confirmationDialog("¿Descartar la marca pendiente?",isPresented:$discardConfirm){
+                                Button("Descartar pendiente",role:.destructive){probe.discardPending()}
+                            } message:{Text("Es posible que el Mac ya haya guardado la marca aunque no se recibiera confirmación. Se volverá a consultar su estado; no se deshace ningún cambio en el Mac.")}
                     }
                     VStack(alignment:.leading,spacing:10) {
                         Text("Añadir un Mac").font(.title2.bold())
@@ -531,7 +756,7 @@ struct ContentView: View {
         }
         .confirmationDialog("¿Olvidar este Mac?",isPresented:$forgetConfirm){
             Button("Olvidar",role:.destructive){if let profile=forgetTarget {probe.forget(profile.id)};forgetTarget=nil}
-        } message:{Text("Se borra solo la credencial de \(forgetTarget?.name ?? "este Mac") en el iPad. Para revocarla también en el Mac, usa el comando de revocación del laboratorio.")}
+        } message:{Text("Se borra solo la credencial y cualquier marca pendiente de \(forgetTarget?.name ?? "este Mac") en el iPad. Para revocarla también en el Mac, usa el comando de revocación del laboratorio.")}
         .alert("Renombrar Mac",isPresented:$renameConfirm){
             TextField("Nombre",text:$renameText)
             Button("Guardar"){if let profile=renameTarget {probe.rename(profile.id,name:renameText)};renameTarget=nil}

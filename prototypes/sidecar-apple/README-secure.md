@@ -82,3 +82,47 @@ de nuevo. Si el llavero no se puede leer, no se vacía automáticamente.
 
 Todavía es un laboratorio sin alumnado ni integración con SQLite. La prueba de
 red del colegio y la validación en ambos equipos físicos siguen pendientes.
+
+
+## Laboratorio 4: pasar lista entre el iPad y un Mac
+
+Este ensayo emplea seis alumnos ficticios, una base de datos SQLite distinta
+(`attendance-fictional.sqlite3`, dentro del directorio privado del laboratorio)
+y un panel web de solo lectura ligado a 127.0.0.1. No lee ni modifica la base
+de datos, configuración ni aplicación de MiCuadernoDigital.
+
+1. Actualiza la rama de laboratorio en los dos Macs con el comando del principio.
+   Ejecuta la misma app en el iPad desde Xcode sin desinstalarla. Conserva los dos
+   emparejamientos existentes.
+2. Detén el listener anterior (Ctrl+C). En el Mac que quieras probar:
+   ```bash
+   cd ~/Downloads/MiCuadernoDigital_Sidecar/prototypes/sidecar-apple
+   python3 secure_listener.py --attendance-demo
+   ```
+   No necesitas `--pair` si ese Mac ya está autorizado.
+3. En Terminal aparecerá una dirección `[PANEL FICTICIO]` con un puerto dinámico.
+   Ábrela en el navegador de **ese mismo Mac**. El panel se va actualizando solo.
+4. Selecciona ese Mac en el iPad. En «Asistencia ficticia», elige una fecha y marca
+   presente, falta o retraso. Comprueba los estados en el navegador. «Quitar»
+   vuelve a Sin registrar sin reducir la revisión del registro.
+5. Detén el servidor y arráncalo de nuevo con la misma opción. Comprueba
+   recuperación de datos, reconexión y cambio de fecha. Si cortaste la conexión
+   justo al enviar una marca, esta aparecerá pendiente hasta que el Mac confirme
+   la recepción o devuelva un conflicto. No se admiten nuevas escrituras sin
+   conexión; la marca pendiente se conserva en el llavero por Mac, incluso si
+   cierras la app. Cada confirmación tiene un identificador idempotente.
+6. Repite con el otro Mac. Son dos bases ficticias independientes: no se copian
+   marcas de un Mac al otro. Un conflicto de revisión no sobrescribe el dato
+   más reciente: el iPad muestra el nuevo estado y permite decidir otra vez.
+
+Descartar una marca pendiente no deshace una posible escritura ya realizada;
+la interfaz vuelve a consultar el estado del servidor. Revocar u olvidar
+un Mac es independiente. No borres el directorio de identidad para reiniciar las
+pruebas.
+
+El protocolo anterior sigue funcionando sin la opción `--attendance-demo`.
+Las pruebas automáticas ejercitan TLS, pérdida de respuesta, reinicio, repetición
+de operaciones, conflictos, separación de fechas y Macs, lectura del panel local
+y el modelo Swift de cola por Mac. No hay acceso a alumnado real ni integración
+con SQLite de MiCuadernoDigital todavía. El ensayo físico del nuevo código y
+la red del colegio siguen pendientes.

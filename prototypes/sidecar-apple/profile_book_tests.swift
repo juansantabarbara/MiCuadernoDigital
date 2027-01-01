@@ -53,4 +53,33 @@ func testProfiles() throws {
     } catch {}
     print("OK: migration, independent profiles, aliases, switching, persistence, replacement, removal and corrupt format")
 }
+func testPendingAttendance() throws {
+    let a=makeCredential("a","4"), b=makeCredential("b","5")
+    var book=ProfileBook()
+    try book.authorize(a,name:"iMac")
+    let op=AttendanceChange(day:"2027-01-08",student:"demo-01",state:"F",expected:0,
+                            operation:UUID().uuidString.lowercased())
+    check(book.queue(a.fingerprint,change:op),"Queue before sending")
+    check(!book.queue(a.fingerprint,change:op),"One pending per Mac")
+    try book.authorize(b,name:"MacBook")
+    check(book.selected?.pending == nil,"Do not send iMac operation to MacBook")
+    let other=AttendanceChange(day:"2027-01-08",student:"demo-02",state:"R",expected:1,
+                                operation:UUID().uuidString.lowercased())
+    check(book.queue(b.fingerprint,change:other),"Separate pending operation")
+    book=try roundTrip(book)
+    check(book.selected?.pending == other,"MacBook pending survives app restart")
+    check(book.choose(a.fingerprint),"Switch to iMac")
+    check(book.selected?.pending == op,"iMac pending survives switching and restart")
+    check(!book.complete(a.fingerprint,operation:other.operation),"Ignore receipt of another Mac")
+    do {
+        try book.authorize(a,name:"Re-pair without resolving")
+        fatalError("Pending discarded by re-pair")
+    } catch {}
+    check(book.complete(a.fingerprint,operation:op.operation),"Only matching confirmation clears pending")
+    check(book.choose(b.fingerprint) && book.selected?.pending == other,"Other pending unchanged")
+    let invalid=AttendanceChange(day:"2027-02-31",student:"demo-02",state:"P",expected:0,operation:UUID().uuidString.lowercased())
+    check(!invalid.isValid,"Invalid date")
+    print("OK: pending mark survives restart and Mac switching, matching receipt, no cross-Mac sending")
+}
 try testProfiles()
+try testPendingAttendance()
