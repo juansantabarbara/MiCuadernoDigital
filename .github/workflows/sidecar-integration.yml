@@ -1,0 +1,22 @@
+name: Sidecar · storage integration lab
+on:
+  push:
+    branches: ['sidecar/cuaderno-integration-lab']
+    paths:
+      - 'src-tauri/src/sidecar/state_sync.rs'
+      - 'src-tauri/src/lib.rs'
+      - 'tests/sidecar-storage-harness/**'
+      - '.github/workflows/sidecar-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test transactional storage on exact Cuaderno schema with fictional fixtures
+        working-directory: tests/sidecar-storage-harness
+        run: cargo test --all-targets
