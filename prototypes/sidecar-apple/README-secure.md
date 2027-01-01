@@ -49,3 +49,36 @@ En el iPad, «Olvidar Mac» elimina la credencial local. Para emparejar de nuevo
 ## Alcance
 
 Se prueba el enlace en la misma red local, no todavía entre redes independientes. La implementación temporal del servidor utiliza Python y OpenSSL del sistema para probar TLS antes de integrar la autoridad del Mac en Tauri. TLS y el almacén de autorización deben revisarse antes de abrir acceso a SQLite. El simulador/compilación de CI no sustituye la prueba del iPad físico.
+
+
+## Laboratorio 3: varios Macs autorizados (iMac y MacBook)
+
+El iPad conserva una lista de Macs y el último seleccionado. La actualización
+migra el registro anterior del llavero sin exigir otro QR para el iMac ya
+autorizado. No se toca el archivo de proyecto ni el Team de firma de Xcode.
+
+1. Actualiza el laboratorio con el comando del principio y ejecuta la misma app
+   desde Xcode en el iPad (no desinstales la anterior).
+2. El iMac aparecerá bajo «Macs autorizados»; desde los tres puntos puedes
+   renombrarlo a «iMac de casa». Comprueba que las respuestas TLS aumentan sin
+   volver a escanear ninguna invitación.
+3. En el MacBook clona la misma rama si no existe aún la copia de laboratorio:
+   `git clone --single-branch --branch sidecar/ventura-lab https://github.com/juansantabarbara/MiCuadernoDigital.git ~/Downloads/MiCuadernoDigital_Sidecar`.
+   Si ya existe, usa `git pull --ff-only origin sidecar/ventura-lab` dentro de esa copia.
+4. En el MacBook, desde `prototypes/sidecar-apple`, ejecuta
+   `python3 secure_listener.py --pair`. Con ambos en la misma red Wi-Fi, en el iPad
+   escribe «MacBook del cole» en Añadir un Mac y escanea la invitación.
+5. Comprueba que aparecen los dos perfiles y que tocar cada uno cambia el destino.
+   El contador se reinicia al seleccionar otro Mac. Cierra completamente la app
+   y ábrela para comprobar que se conservan ambos perfiles y la selección.
+6. Detén el Mac seleccionado. El iPad reintenta exclusivamente ese Mac, sin
+   saltar al otro. Vuelve a iniciarlo sin `--pair` para comprobar la reconexión.
+
+Al olvidar un Mac se borra exclusivamente su credencial local. El comando
+`--revoke-all` afecta solo al servidor donde se ejecuta. No copies el directorio
+privado de identidad de un Mac al otro. Se usa una identidad TLS independiente
+para cada equipo. Si se pierde el llavero o el certificado, habrá que emparejar
+de nuevo. Si el llavero no se puede leer, no se vacía automáticamente.
+
+Todavía es un laboratorio sin alumnado ni integración con SQLite. La prueba de
+red del colegio y la validación en ambos equipos físicos siguen pendientes.

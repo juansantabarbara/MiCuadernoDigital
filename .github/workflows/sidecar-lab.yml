@@ -1,7 +1,7 @@
 name: Sidecar · laboratory checks
 on:
   push:
-    branches: ['sidecar/ventura-lab']
+    branches: ['sidecar/ventura-lab', 'sidecar/multi-mac-candidate']
     paths:
       - 'prototypes/sidecar-apple/**'
       - '.github/workflows/sidecar-lab.yml'
@@ -23,7 +23,16 @@ jobs:
           python3 smoke_test.py "$RUNNER_TEMP/mcd-sidecar-lab"
       - name: Test TLS pairing, restart, expiry and revocation
         working-directory: prototypes/sidecar-apple
-        run: python3 test_tls.py
+        run: |
+          python3 test_tls.py
+          python3 test_multimac.py
+      - name: Execute the exact Swift profile model migration and switching tests
+        working-directory: prototypes/sidecar-apple
+        run: |
+          echo 'import Foundation' > "$RUNNER_TEMP/sidecar-profile-tests.swift"
+          sed -n '/^\/\/ BEGIN PROFILE MODEL/,/^\/\/ END PROFILE MODEL/p' "MiCuaderno Sidecar/MiCuaderno Sidecar/ContentView.swift" >> "$RUNNER_TEMP/sidecar-profile-tests.swift"
+          cat profile_book_tests.swift >> "$RUNNER_TEMP/sidecar-profile-tests.swift"
+          xcrun swift "$RUNNER_TEMP/sidecar-profile-tests.swift"
       - name: Compile QR renderer
         working-directory: prototypes/sidecar-apple
         run: xcrun swiftc qr_display.swift -o "$RUNNER_TEMP/sidecar-qr"

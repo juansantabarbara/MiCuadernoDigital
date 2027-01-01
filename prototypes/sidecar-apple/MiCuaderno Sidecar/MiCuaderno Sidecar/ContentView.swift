@@ -22,29 +22,102 @@ struct PairInvitation {
         fingerprint = String(p[1]); invite = String(p[2])
     }
 }
-struct PairCredential: Codable {
+// BEGIN PROFILE MODEL (also compiled independently by the Mac CI model tests)
+struct PairCredential: Codable, Equatable {
     let fingerprint: String
     let device: String
     let token: String
+
+    var isValid: Bool {
+        let hex = "0123456789abcdef"
+        return fingerprint.count == 64 && fingerprint.allSatisfy { hex.contains($0) }
+            && token.count == 64 && token.allSatisfy { hex.contains($0) }
+            && UUID(uuidString: device) != nil
+    }
 }
+struct MacProfile: Codable, Identifiable, Equatable {
+    var name: String
+    let credential: PairCredential
+    var id: String { credential.fingerprint }
+}
+struct ProfileBook: Codable, Equatable {
+    private(set) var version = 3
+    private(set) var profiles: [MacProfile] = []
+    private(set) var selectedID: String?
+    var selected: MacProfile? { profiles.first { $0.id == selectedID } }
+
+    enum StoreError: Error { case invalidData }
+
+    static func decode(_ data: Data) throws -> ProfileBook {
+        let decoder = JSONDecoder()
+        // The previous app wrote a single PairCredential in this same Keychain item.
+        // Never discard an unreadable book or silently create an empty one.
+        if let old = try? decoder.decode(PairCredential.self, from: data), old.isValid {
+            var book = ProfileBook()
+            try book.authorize(old, name: "")
+            return book
+        }
+        let book = try decoder.decode(ProfileBook.self, from: data)
+        guard book.version == 3,
+              book.profiles.allSatisfy({ $0.credential.isValid && !$0.name.isEmpty && $0.name.count <= 60 }),
+              Set(book.profiles.map { $0.id }).count == book.profiles.count,
+              book.selectedID == nil || book.selected != nil else { throw StoreError.invalidData }
+        return book
+    }
+    private func cleanName(_ raw: String, fingerprint: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Mac " + String(fingerprint.prefix(8)) : String(trimmed.prefix(60))
+    }
+    mutating func authorize(_ credential: PairCredential, name: String) throws {
+        guard credential.isValid else { throw StoreError.invalidData }
+        let i = profiles.firstIndex { $0.id == credential.fingerprint }
+        let alias = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (i.map { profiles[$0].name } ?? "") : name
+        let p = MacProfile(name: cleanName(alias, fingerprint: credential.fingerprint), credential: credential)
+        if let i = i { profiles[i] = p } else { profiles.append(p) }
+        selectedID = p.id
+    }
+    @discardableResult mutating func choose(_ id: String) -> Bool {
+        guard profiles.contains(where: { $0.id == id }) else { return false }
+        selectedID = id
+        return true
+    }
+    @discardableResult mutating func rename(_ id: String, name: String) -> Bool {
+        guard let i = profiles.firstIndex(where: { $0.id == id }) else { return false }
+        profiles[i].name = cleanName(name, fingerprint: id)
+        return true
+    }
+    @discardableResult mutating func remove(_ id: String) -> Bool {
+        guard let i = profiles.firstIndex(where: { $0.id == id }) else { return false }
+        profiles.remove(at: i)
+        // Do not silently switch to another Mac when a selected profile is removed.
+        if selectedID == id { selectedID = nil }
+        return true
+    }
+}
+// END PROFILE MODEL
+
 enum CredentialStore {
     private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: keychainService,
         kSecAttrAccount as String: "paired-mac"
     ]
-    static func load() throws -> PairCredential? {
+    static func load() throws -> ProfileBook {
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
+        if status == errSecItemNotFound { return ProfileBook() }
         guard status == errSecSuccess, let d = item as? Data else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-        return try JSONDecoder().decode(PairCredential.self, from: d)
+        let book = try ProfileBook.decode(d)
+        // Upgrade is atomic; the legacy credential remains usable if this write fails.
+        if (try? JSONDecoder().decode(PairCredential.self, from: d)) != nil { try save(book) }
+        return book
     }
-    static func save(_ credential: PairCredential) throws {
-        let d = try JSONEncoder().encode(credential)
+    static func save(_ book: ProfileBook) throws {
+        let d = try JSONEncoder().encode(book)
         var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: d] as CFDictionary)
         if status == errSecItemNotFound {
             var q = query
@@ -53,10 +126,6 @@ enum CredentialStore {
             status = SecItemAdd(q as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-    }
-    static func forget() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 }
 struct NearbyMac: Identifiable {
@@ -77,7 +146,10 @@ struct ServerResponse: Decodable {
 
 final class SecureSidecar: ObservableObject {
     @Published private(set) var devices = [NearbyMac]()
-    @Published private(set) var credential: PairCredential?
+    @Published private(set) var book = ProfileBook()
+    @Published private(set) var isPairing = false
+    @Published private(set) var storageFailure = false
+    var credential: PairCredential? { book.selected?.credential }
     @Published private(set) var connected = false
     @Published private(set) var browserStatus = "Preparando…"
     @Published private(set) var status = "Sin emparejar"
@@ -90,18 +162,37 @@ final class SecureSidecar: ObservableObject {
     private var pending: PairInvitation?
     private var pairingDevice = UUID().uuidString.lowercased()
     private var blocked = false
-    private var storageFailure = false
+    private var pendingName = ""
 
-    init() {
+    init() { reloadBook() }
+
+    func reloadBook() {
+        stopConnection(); pending = nil; isPairing = false; blocked = false
+        connected = false; count = 0
         do {
-            credential = try CredentialStore.load()
-            if credential != nil { status = "Mac recordado · esperando conexión" }
+            book = try CredentialStore.load()
+            storageFailure = false
+            status = credential != nil ? "Mac recordado · esperando conexión" :
+                (book.profiles.isEmpty ? "Sin emparejar" : "Elige un Mac autorizado")
+            tick()
         } catch {
             storageFailure = true
-            status = "No se pudo leer el llavero. Olvida el dispositivo y vuelve a emparejar."
+            status = "No se pudo leer o actualizar el llavero. No se han borrado tus Macs."
         }
     }
 
+    private func persist(_ updated: ProfileBook) -> Bool {
+        do {
+            try CredentialStore.save(updated)
+            book = updated
+            return true
+        } catch {
+            stopConnection(); pending = nil; isPairing = false
+            connected = false; storageFailure = true
+            status = "No se pudo guardar en el llavero · reintenta la lectura"
+            return false
+        }
+    }
     func start() {
         guard browser == nil else { return }
         let params = NWParameters.tcp
@@ -134,30 +225,57 @@ final class SecureSidecar: ObservableObject {
         heartbeat?.invalidate(); heartbeat = nil
         let old = browser; browser = nil; old?.cancel()
         stopConnection(); devices = []; connected = false
-        if credential != nil { status = "Mac recordado · reanudaré al volver" }
+        if storageFailure { return }
+        if isPairing { status = "Invitación pendiente · reanudaré al volver" }
+        else if credential != nil { status = "Mac recordado · reanudaré al volver" }
     }
-    func enterInvitation(_ raw: String) {
+    func enterInvitation(_ raw: String, name: String = "") {
         guard !storageFailure else { return }
-        guard credential == nil else { status = "Olvida el Mac anterior antes de emparejar otro"; return }
         guard let invitation = PairInvitation(raw) else { status = "Código de invitación no válido"; return }
         stopConnection()
         pending = invitation
+        pendingName = name
+        isPairing = true
         pairingDevice = UUID().uuidString.lowercased()
         blocked = false
+        connected = false
         count = 0
-        status = "Invitación leída · buscando el Mac"
+        status = "Invitación leída · buscando el nuevo Mac"
         tick()
     }
-    func forget() {
-        stopConnection(); pending = nil; blocked = false; connected = false; count = 0
-        do {
-            try CredentialStore.forget()
-            credential = nil
-            storageFailure = false
-            status = "Sin emparejar"
-        } catch {
-            storageFailure = true
-            status = "No se pudo eliminar el registro del llavero"
+    func cancelPairing() {
+        stopConnection(); pending = nil; isPairing = false; blocked = false
+        connected = false; count = 0
+        status = credential != nil ? "Mac recordado · esperando conexión" : "Elige o añade un Mac"
+        tick()
+    }
+    func choose(_ id: String) {
+        guard !storageFailure else { return }
+        var updated = book
+        guard updated.choose(id) else { return }
+        stopConnection(); pending = nil; isPairing = false; blocked = false
+        connected = false; count = 0
+        guard persist(updated) else { return }
+        status = "Conectando a " + (book.selected?.name ?? "Mac")
+        tick()
+    }
+    func rename(_ id: String, name: String) {
+        guard !storageFailure else { return }
+        var updated = book
+        guard updated.rename(id, name: name) else { return }
+        _ = persist(updated)
+    }
+    func forget(_ id: String) {
+        guard !storageFailure else { return }
+        var updated = book
+        guard updated.remove(id) else { return }
+        let wasSelected = book.selectedID == id
+        if wasSelected {
+            stopConnection(); pending = nil; isPairing = false; blocked = false; connected = false; count = 0
+        }
+        guard persist(updated) else { return }
+        if wasSelected {
+            status = book.profiles.isEmpty ? "Sin emparejar" : "Elige un Mac autorizado"
         }
     }
     private func stopConnection() {
@@ -169,14 +287,14 @@ final class SecureSidecar: ObservableObject {
         let pin: String
         let payload: [String: String]
         let pairing: Bool
-        if let c = credential {
-            pin = c.fingerprint
-            payload = ["type": "ping", "device": c.device, "token": c.token]
-            pairing = false
-        } else if let p = pending {
+        if let p = pending {
             pin = p.fingerprint
             payload = ["type": "pair", "device": pairingDevice, "invite": p.invite]
             pairing = true
+        } else if let c = credential {
+            pin = c.fingerprint
+            payload = ["type": "ping", "device": c.device, "token": c.token]
+            pairing = false
         } else { return }
         guard let mac = devices.first(where: { $0.name.hasPrefix(servicePrefix + String(pin.prefix(8))) }) else {
             connected = false; status = "Mac no disponible · reintentaré automáticamente"; return
@@ -239,23 +357,23 @@ final class SecureSidecar: ObservableObject {
                 guard reply.ok else {
                     self.connected = false
                     self.blocked = true
-                    if pairing { self.pending = nil; self.status = "Invitación rechazada o caducada. Genera otra en el Mac." }
-                    else { self.status = "Mac no autorizado. Olvida el Mac y vuelve a emparejar." }
+                    if pairing { self.pending = nil; self.isPairing = false; self.status = "Invitación rechazada o caducada. Genera otra o selecciona un Mac recordado." }
+                    else { self.status = "Mac no autorizado. Añade una nueva invitación o elige otro Mac." }
                     return
                 }
                 if pairing {
                     guard let token = reply.token, token.count == 64,
                           token.allSatisfy({ "0123456789abcdef".contains($0) }) else {
-                        self.pending=nil; self.status="Respuesta de emparejamiento no válida"; return
+                        self.pending=nil; self.isPairing=false; self.blocked=true; self.status="Respuesta de emparejamiento no válida"; return
                     }
                     let c = PairCredential(fingerprint: fingerprint, device: self.pairingDevice, token: token)
-                    do {
-                        try CredentialStore.save(c)
-                        self.credential=c; self.pending=nil; self.status="Mac autorizado y guardado en el llavero"
-                        self.tick()
-                    } catch {
-                        self.pending=nil; self.storageFailure=true; self.status="No se pudo guardar la credencial en el llavero"
-                    }
+                    var updated = self.book
+                    do { try updated.authorize(c, name: self.pendingName) }
+                    catch { self.pending=nil; self.isPairing=false; self.blocked=true; self.status="Credencial no válida"; return }
+                    self.pending=nil; self.isPairing=false
+                    guard self.persist(updated) else { return }
+                    self.status="Mac autorizado y guardado en el llavero"
+                    self.tick()
                 } else if reply.message == "PONG" {
                     self.count += 1; self.connected = true; self.status = "Conexión segura verificada"
                 } else { self.connected = false; self.status = "Respuesta de prueba no válida" }
@@ -321,7 +439,12 @@ struct ContentView: View {
     @State private var scan=false
     @State private var code=""
     @State private var cameraError=""
+    @State private var alias=""
+    @State private var forgetTarget: MacProfile?
     @State private var forgetConfirm=false
+    @State private var renameTarget: MacProfile?
+    @State private var renameText=""
+    @State private var renameConfirm=false
     var body: some View {
         NavigationView {
             ScrollView {
@@ -329,26 +452,65 @@ struct ContentView: View {
                     VStack(alignment:.leading,spacing:8){
                         Label("Laboratorio de emparejamiento",systemImage:"lock.shield")
                             .font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
-                        Text("Tu Mac, de confianza").font(.largeTitle.bold())
+                        Text("Tus Macs, de confianza").font(.largeTitle.bold())
                         Text("Prueba de conexión cifrada y autorización persistente. Sin datos de alumnado.").foregroundColor(.secondary)
                     }
                     VStack(alignment:.leading,spacing:10){
                         Label(probe.status,systemImage:probe.connected ? "checkmark.shield.fill":"wifi")
                             .font(.headline).foregroundColor(probe.connected ? .green:.primary)
-                        if let c=probe.credential {
-                            Text("Mac autorizado · "+String(c.fingerprint.prefix(8))).foregroundColor(.secondary)
+                        if let selected=probe.book.selected, !probe.isPairing {
+                            Text(selected.name + " · " + String(selected.id.prefix(8))).foregroundColor(.secondary)
                             Text("Respuestas TLS correctas: \(probe.count)").font(.subheadline)
-                            Button("Olvidar Mac",role:.destructive){forgetConfirm=true}.buttonStyle(.bordered)
-                        } else {
-                            Button { scan=true } label:{Label("Escanear invitación",systemImage:"qrcode.viewfinder")}
-                                .buttonStyle(.borderedProminent)
-                            TextField("O pega el código MCD2…",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
-                            Button("Autorizar con el código"){probe.enterInvitation(code);code=""}
-                                .buttonStyle(.bordered).disabled(code.isEmpty)
-                            if !cameraError.isEmpty { Text(cameraError).font(.footnote).foregroundColor(.secondary) }
+                        }
+                        if probe.storageFailure {
+                            Button("Reintentar lectura del llavero"){probe.reloadBook()}.buttonStyle(.bordered)
                         }
                     }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.secondary.opacity(0.10),in:RoundedRectangle(cornerRadius:16))
+                    if !probe.book.profiles.isEmpty {
+                        Text("Macs autorizados").font(.title2.bold())
+                        ForEach(probe.book.profiles) { profile in
+                            VStack(alignment:.leading,spacing:10) {
+                                HStack {
+                                    Button { probe.choose(profile.id) } label: {
+                                        HStack {
+                                            Image(systemName: "desktopcomputer")
+                                            VStack(alignment:.leading) {
+                                                Text(profile.name).font(.headline)
+                                                Text(String(profile.id.prefix(8))).font(.caption).foregroundColor(.secondary)
+                                            }
+                                            Spacer()
+                                            if probe.book.selectedID == profile.id && !probe.isPairing {
+                                                Image(systemName: probe.connected ? "checkmark.circle.fill":"checkmark.circle")
+                                                    .foregroundColor(probe.connected ? .green:.accentColor)
+                                                    .accessibilityLabel("Seleccionado")
+                                            }
+                                        }.contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                    Menu {
+                                        Button("Renombrar"){renameTarget=profile;renameText=profile.name;renameConfirm=true}
+                                        Button("Olvidar Mac",role:.destructive){forgetTarget=profile;forgetConfirm=true}
+                                    } label: { Image(systemName:"ellipsis.circle").font(.title2).accessibilityLabel("Opciones de " + profile.name) }
+                                }
+                            }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+                                .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+                                .disabled(probe.storageFailure)
+                        }
+                    }
+                    VStack(alignment:.leading,spacing:10) {
+                        Text("Añadir un Mac").font(.title2.bold())
+                        if probe.isPairing {
+                            Button("Cancelar emparejamiento"){probe.cancelPairing()}.buttonStyle(.bordered)
+                        } else {
+                            TextField("Nombre (p. ej., MacBook del cole)",text:$alias).textFieldStyle(.roundedBorder)
+                            Button { scan=true } label:{Label("Escanear invitación",systemImage:"qrcode.viewfinder")}
+                                .buttonStyle(.borderedProminent)
+                            TextField("O pega el código MCD2…",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                            Button("Autorizar con el código"){probe.enterInvitation(code,name:alias);code="";alias=""}
+                                .buttonStyle(.bordered).disabled(code.isEmpty)
+                            if !cameraError.isEmpty { Text(cameraError).font(.footnote).foregroundColor(.secondary) }
+                        }
+                    }.disabled(probe.storageFailure)
                     Text("Macs cercanos").font(.title2.bold())
                     Text(probe.browserStatus).foregroundColor(.secondary)
                     ForEach(probe.devices){mac in Label(mac.name,systemImage:"desktopcomputer").padding(.vertical,4)}
@@ -363,12 +525,17 @@ struct ContentView: View {
         .sheet(isPresented:$scan){
             VStack {
                 HStack{Text("Invitación del Mac").font(.headline);Spacer();Button("Cancelar"){scan=false}}.padding()
-                QRScanner(onCode:{value in scan=false;probe.enterInvitation(value)},onFailure:{message in cameraError=message;scan=false})
+                QRScanner(onCode:{value in scan=false;probe.enterInvitation(value,name:alias);alias=""},onFailure:{message in cameraError=message;scan=false})
                 Text("Enfoca el código QR que aparece en Terminal.").padding()
             }
         }
         .confirmationDialog("¿Olvidar este Mac?",isPresented:$forgetConfirm){
-            Button("Olvidar",role:.destructive){probe.forget()}
-        } message:{Text("Se borra la credencial de este iPad. Para revocarla también en el Mac, usa el comando de revocación del laboratorio.")}
+            Button("Olvidar",role:.destructive){if let profile=forgetTarget {probe.forget(profile.id)};forgetTarget=nil}
+        } message:{Text("Se borra solo la credencial de \(forgetTarget?.name ?? "este Mac") en el iPad. Para revocarla también en el Mac, usa el comando de revocación del laboratorio.")}
+        .alert("Renombrar Mac",isPresented:$renameConfirm){
+            TextField("Nombre",text:$renameText)
+            Button("Guardar"){if let profile=renameTarget {probe.rename(profile.id,name:renameText)};renameTarget=nil}
+            Button("Cancelar",role:.cancel){renameTarget=nil}
+        }
     }
 }
