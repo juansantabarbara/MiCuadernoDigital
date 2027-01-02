@@ -69,10 +69,27 @@ jobs:
         run: |
           set -euo pipefail
           bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
-          app=$(find "$bundle/macos" -maxdepth 1 -name '*.app' -print -quit)
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")" = es.micuadernodigital.sidecar.integrationlab
+          # Tauri removes the intermediate .app when only a DMG is requested.
+          # Inspect the actual deliverable, not the removed intermediate.
           dmg=$(find "$bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
           test -s "$dmg"
+          mount=$(mktemp -d "$RUNNER_TEMP/sidecar-dmg.XXXXXX")
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" >/dev/null || true' EXIT
+          app="$mount/MiCuadernoDigital Sidecar LAB.app"
+          test -f "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")" = es.micuadernodigital.sidecar.integrationlab
+          executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")
+          case "${{ matrix.target }}" in
+            x86_64-apple-darwin) expected=x86_64 ;;
+            aarch64-apple-darwin) expected=arm64 ;;
+            *) exit 1 ;;
+          esac
+          test "$(lipo -archs "$app/Contents/MacOS/$executable")" = "$expected"
+          hdiutil detach "$mount"
+          trap - EXIT
+          rmdir "$mount"
           mkdir -p lab-release
           cp "$dmg" "lab-release/Sidecar-LAB-${{ matrix.name }}.dmg"
       - uses: actions/upload-artifact@v4
